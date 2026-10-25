@@ -218,8 +218,8 @@ public sealed class GoonerAppRatingsTests : IDisposable
         _settings.SetValue("ClimaxHandler/max_climax_after", seconds);
     }
 
-    // Past the threshold, with file `top` shown far more often than the rest.
-    private void Learned(int top)
+    // Past the threshold, with the files `top` shown far more often than the rest.
+    private void Learned(params int[] top)
     {
         for (var i = 0; i < 20; i++)
         {
@@ -227,8 +227,38 @@ public sealed class GoonerAppRatingsTests : IDisposable
             App.Ratings.Skipped("filler", 1);
             App.Ratings.SessionEnded();
         }
-        for (var i = 0; i < 20; i++)
-            App.Ratings.Shown(Fp(top), _files[top]);
+        foreach (var file in top)
+            for (var i = 0; i < 20; i++)
+                App.Ratings.Shown(Fp(file), _files[file]);
+    }
+
+    private void MoreFiles(int count)
+    {
+        var folder = Path.GetDirectoryName(_files[0])!;
+        for (var i = 0; i < count; i++)
+        {
+            var path = Path.Combine(folder, $"more{i:00}.png");
+            File.WriteAllText(path, "content of more " + i);
+            _files.Add(path);
+        }
+    }
+
+    // However large the folder: a tenth of a few thousand pictures would be hundreds, and the run-in
+    // no different from the rest of the session.
+    [Fact]
+    public void the_run_in_prefers_the_ten_shown_most_however_large_the_playlist()
+    {
+        ClimaxAfter(90);
+        MoreFiles(56);
+        Learned([.. Enumerable.Range(0, 12)]);
+        StartSession();
+
+        var shown = ShownWhileRunning(89);
+
+        var runIn = shown.Where(s => s.At > 90 - GoonerApp.RunInSec).Skip(1).Select(s => s.Path).ToList();
+        Assert.True(runIn.Count > 8);
+        Assert.All(runIn, path => Assert.Contains(path, _files.Take(12)));
+        Assert.InRange(runIn.Distinct().Count(), 7, 10);
     }
 
     private List<(double At, string Path)> ShownWhileRunning(double seconds)
@@ -242,22 +272,6 @@ public sealed class GoonerAppRatingsTests : IDisposable
             App.Frame();
         }
         return shown;
-    }
-
-    [Fact]
-    public void in_the_last_half_minute_before_the_climax_the_top_shows_come()
-    {
-        ClimaxAfter(90);
-        Learned(top: 2);
-        StartSession();
-
-        var shown = ShownWhileRunning(89);
-
-        // Never the same one twice in a row, so with a single top show every other one is it.
-        var runIn = shown.Where(s => s.At > 90 - GoonerApp.RunInSec).Skip(1).ToList();
-        Assert.True(runIn.Count > 4);
-        Assert.All(runIn.Zip(runIn.Skip(1)), pair => Assert.Contains(_files[2], new[] { pair.First.Path, pair.Second.Path }));
-        Assert.Contains(shown.Where(s => s.At < 90 - GoonerApp.RunInSec), s => s.Path != _files[2]);
     }
 
     [Fact]

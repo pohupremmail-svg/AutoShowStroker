@@ -503,7 +503,11 @@ public sealed class GoonerApp : ISettingsOwner
         Player.Preferred = _runIn.Count == 0 ? null : _runIn.Contains;
     }
 
-    // The tenth of the playlist shown most, by what is known of it so far - at least one.
+    // The ten of the playlist shown most, by what is known of it so far - ten however large the
+    // folder, or the run-in to a climax over thousands of pictures would be hundreds of them, no
+    // different from the rest of the session (the user's call).
+    public const int RunInTopShows = 10;
+
     private HashSet<string> TopShowsOfThePlaylist()
     {
         var playlist = Player.Playlist;
@@ -511,7 +515,7 @@ public sealed class GoonerApp : ISettingsOwner
             .Select(path => (Path: path, Shows: Fingerprints.Known(path) is { } fp ? Ratings.TopShowScore(fp) : 0))
             .Where(m => m.Shows > 0)
             .OrderByDescending(m => m.Shows)
-            .Take(Math.Max(1, playlist.Count / 10))
+            .Take(Math.Min(playlist.Count, RunInTopShows))
             .Select(m => m.Path)];
     }
 
