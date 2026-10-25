@@ -506,5 +506,9 @@
   "What you skip and like": "Was du überspringst und magst",
   "what the app learned from your skips, rewinds and the up and down keys - by a fingerprint of each file, never its name or path": "was die App aus deinem Überspringen, Zurückholen und den Pfeiltasten hoch und runter gelernt hat – über einen Fingerabdruck jeder Datei, nie über ihren Namen oder Pfad",
   "Paths of your top shows": "Pfade deiner Top-Shows",
-  "the last known paths of the 50 media shown most often, for the statistics": "die letzten bekannten Pfade der 50 am häufigsten gezeigten Medien, für die Statistik"
+  "the last known paths of the 50 media shown most often, for the statistics": "die letzten bekannten Pfade der 50 am häufigsten gezeigten Medien, für die Statistik",
+  "Hot - more of this (Up Arrow)": "Heiß – mehr davon (Pfeil hoch)",
+  "Never again (Down Arrow)": "Nie wieder (Pfeil runter)",
+  "Hot - more of this": "Heiß – mehr davon",
+  "Never again": "Nie wieder"
 }

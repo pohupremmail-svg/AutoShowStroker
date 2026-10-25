@@ -506,5 +506,9 @@
   "What you skip and like": "Ce que tu passes et ce que tu aimes",
   "what the app learned from your skips, rewinds and the up and down keys - by a fingerprint of each file, never its name or path": "ce que l'appli a appris de ce que tu passes, de ce que tu rappelles et des flèches haut et bas – par une empreinte de chaque fichier, jamais par son nom ni son chemin",
   "Paths of your top shows": "Chemins de tes plus vus",
-  "the last known paths of the 50 media shown most often, for the statistics": "les derniers chemins connus des 50 médias les plus montrés, pour les statistiques"
+  "the last known paths of the 50 media shown most often, for the statistics": "les derniers chemins connus des 50 médias les plus montrés, pour les statistiques",
+  "Hot - more of this (Up Arrow)": "Chaud – plus de ça (flèche haut)",
+  "Never again (Down Arrow)": "Plus jamais (flèche bas)",
+  "Hot - more of this": "Chaud – plus de ça",
+  "Never again": "Plus jamais"
 }

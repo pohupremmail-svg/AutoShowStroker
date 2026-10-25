@@ -5,7 +5,8 @@ using Gooner.Core.Localization;
 namespace Gooner.Engine.Ui;
 
 // The session's controls, on a pane of glass floating over the picture instead of a row under it:
-// Previous, Stop, Skip, the edge, sound, the device, the folders, Settings and the menu. It fades
+// Previous, Stop, Skip, hot and never again, the edge, sound, the device, the folders, Settings and
+// the menu. It fades
 // almost away while the pointer rests, and comes back the moment it moves. Picked up by its grip it
 // goes wherever it is put - or thrown, drifting on and bouncing off the edges.
 //
@@ -43,6 +44,8 @@ public partial class Dock : PanelContainer
         Previous = Icon(row, "previous", L10n.T("Previous (Left Arrow)"));
         Stop = Icon(row, "stop", L10n.T("Stop (Ctrl+Space)"));
         Next = Icon(row, "next", L10n.T("Skip (Right Arrow)"));
+        Hot = Icon(row, "hot", L10n.T("Hot - more of this (Up Arrow)"));
+        Never = Icon(row, "never", L10n.T("Never again (Down Arrow)"));
         Separator(row);
         Edge = new Button { FocusMode = FocusModeEnum.None, ThemeTypeVariation = "EdgeButton", TooltipText = L10n.T("E - a pause now, and a gentler beat behind it") };
         row.AddChild(Edge);
@@ -58,6 +61,8 @@ public partial class Dock : PanelContainer
     public Button Previous { get; }
     public Button Stop { get; }
     public Button Next { get; }
+    public Button Hot { get; }
+    public Button Never { get; }
     public Button Edge { get; }
     public Button Mute { get; }
     public Button Device { get; }
@@ -80,7 +85,7 @@ public partial class Dock : PanelContainer
     // The icons again, in the colour scheme now in use.
     public void Restyle()
     {
-        foreach (var (button, icon) in new[] { (Previous, "previous"), (Stop, "stop"), (Next, "next"), (Folder, "folder"), (Settings, "settings"), (Menu, "menu") })
+        foreach (var (button, icon) in new[] { (Previous, "previous"), (Stop, "stop"), (Next, "next"), (Hot, "hot"), (Never, "never"), (Folder, "folder"), (Settings, "settings"), (Menu, "menu") })
             button.Icon = Icons.Get(icon);
         ShowMuted(_muted);
     }
