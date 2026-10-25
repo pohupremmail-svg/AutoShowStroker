@@ -15,6 +15,9 @@ public interface IFinalePlanner
 
     // Stops the rhythm outright - what a denial does.
     void EndRhythm();
+
+    // When a queued segment is due to start, or null for one not in the queue.
+    double? PlannedStartOf(int segmentIndex);
 }
 
 // What the climax needs from the callouts: a line that is said whatever the gates say.

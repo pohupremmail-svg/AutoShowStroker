@@ -83,6 +83,9 @@ public sealed class GoonerApp : ISettingsOwner
     // its own. Long, because the answer is the point; capped, so it cannot sit there forever.
     public const int DeniedAnswerTimeoutMs = 30000;
 
+    // How long before "I'm coming" - the climax's or a fake's - the top shows are preferred.
+    public const double RunInSec = 30;
+
     public static string EdgeButtonDefaultText => L10n.T("I reached my Edge");
 
     // Socials > Join Discord.
@@ -469,8 +472,47 @@ public sealed class GoonerApp : ISettingsOwner
         _onScreen = path;
         _onScreenSince = Clock.Now;
         _markedHot = false;
-        if (IsRunning && _attention)
+        // One the run-in chose is not counted: the top shows would only climb for being them.
+        if (IsRunning && _attention && !Player.CurrentWasPreferred)
             Fingerprints.WhenKnown(path, fp => Ratings.Shown(fp, path));
+        // Before the next one is chosen, which happens once this one is up.
+        UpdateRunIn();
+    }
+
+    // The run-in: in the last RunInSec before "I'm coming" - the climax's or a fake's alike, or the
+    // pictures would tell which one is real - the top shows of this playlist come first. Only once
+    // past the threshold: before it, "shown most" says nothing about the user.
+    private double? _runInFor;
+    private HashSet<string>? _runIn;
+
+    private void UpdateRunIn()
+    {
+        var moment = IsRunning && Ratings.Ramp > 0 ? Climax.NextClimaxMoment() : null;
+        if (moment is not { } at || at <= Clock.Now || at - Clock.Now > RunInSec)
+        {
+            _runInFor = null;
+            _runIn = null;
+            Player.Preferred = null;
+            return;
+        }
+        if (_runInFor != at || _runIn is null)
+        {
+            _runInFor = at;
+            _runIn = TopShowsOfThePlaylist();
+        }
+        Player.Preferred = _runIn.Count == 0 ? null : _runIn.Contains;
+    }
+
+    // The tenth of the playlist shown most, by what is known of it so far - at least one.
+    private HashSet<string> TopShowsOfThePlaylist()
+    {
+        var playlist = Player.Playlist;
+        return [.. playlist
+            .Select(path => (Path: path, Shows: Fingerprints.Known(path) is { } fp ? Ratings.TopShowScore(fp) : 0))
+            .Where(m => m.Shows > 0)
+            .OrderByDescending(m => m.Shows)
+            .Take(Math.Max(1, playlist.Count / 10))
+            .Select(m => m.Path)];
     }
 
     public void SetAttention(bool present) => _attention = present;

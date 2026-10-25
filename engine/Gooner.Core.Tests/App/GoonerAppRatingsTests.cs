@@ -208,6 +208,86 @@ public sealed class GoonerAppRatingsTests : IDisposable
         Assert.True(App.Player.Weight!(_files[0]) > 1.0);
     }
 
+    // --- the run-in to a climax: the top shows ---
+
+    private void ClimaxAfter(double seconds)
+    {
+        _settings.SetValue("ClimaxHandler/climax_active", true);
+        _settings.SetValue("ClimaxHandler/climax_only_after_ramp", false);
+        _settings.SetValue("ClimaxHandler/min_climax_after", seconds);
+        _settings.SetValue("ClimaxHandler/max_climax_after", seconds);
+    }
+
+    // Past the threshold, with file `top` shown far more often than the rest.
+    private void Learned(int top)
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            App.Ratings.Shown("filler", "filler.png");
+            App.Ratings.Skipped("filler", 1);
+            App.Ratings.SessionEnded();
+        }
+        for (var i = 0; i < 20; i++)
+            App.Ratings.Shown(Fp(top), _files[top]);
+    }
+
+    private List<(double At, string Path)> ShownWhileRunning(double seconds)
+    {
+        var shown = new List<(double, string)>();
+        App.Player.MediaShown += path => shown.Add((_clock.Now - Start, path));
+        var end = _clock.Now + seconds;
+        while (_clock.Now < end && App.IsRunning)
+        {
+            _clock.Now += 1 / 60.0;
+            App.Frame();
+        }
+        return shown;
+    }
+
+    [Fact]
+    public void in_the_last_half_minute_before_the_climax_the_top_shows_come()
+    {
+        ClimaxAfter(90);
+        Learned(top: 2);
+        StartSession();
+
+        var shown = ShownWhileRunning(89);
+
+        // Never the same one twice in a row, so with a single top show every other one is it.
+        var runIn = shown.Where(s => s.At > 90 - GoonerApp.RunInSec).Skip(1).ToList();
+        Assert.True(runIn.Count > 4);
+        Assert.All(runIn.Zip(runIn.Skip(1)), pair => Assert.Contains(_files[2], new[] { pair.First.Path, pair.Second.Path }));
+        Assert.Contains(shown.Where(s => s.At < 90 - GoonerApp.RunInSec), s => s.Path != _files[2]);
+    }
+
+    [Fact]
+    public void before_the_threshold_the_run_in_is_like_any_other_stretch()
+    {
+        ClimaxAfter(90);
+        for (var i = 0; i < 20; i++)
+            App.Ratings.Shown(Fp(2), _files[2]);
+        StartSession();
+
+        var shown = ShownWhileRunning(89);
+
+        Assert.Contains(shown.Where(s => s.At > 90 - GoonerApp.RunInSec + 5), s => s.Path != _files[2]);
+    }
+
+    // Or the top shows would only climb higher for being the top shows.
+    [Fact]
+    public void a_showing_the_run_in_chose_is_not_counted_as_one()
+    {
+        ClimaxAfter(90);
+        Learned(top: 2);
+        var before = App.Ratings.Counts(Fp(2)).Shows;
+        StartSession();
+
+        var shown = ShownWhileRunning(89);
+
+        var outside = shown.Count(s => s.Path == _files[2] && s.At <= 90 - GoonerApp.RunInSec);
+        Assert.InRange(App.Ratings.Counts(Fp(2)).Shows - before, outside, outside + 1);
+    }
+
     [Fact]
     public void with_learning_off_nothing_is_counted_or_written()
     {

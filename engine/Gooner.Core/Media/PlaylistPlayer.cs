@@ -113,10 +113,14 @@ public sealed class PlaylistPlayer : ISettingsOwner
     // the weights say; with none in the playlist they decide as before.
     public Func<string, bool>? Preferred { get; set; }
 
+    // Whether the medium on screen came because Preferred said yes to it.
+    public bool CurrentWasPreferred { get; private set; }
+
     // The next medium, chosen when the one before it went up - so that what the stage got ready is
-    // what comes - and the medium it was chosen after.
+    // what comes - the medium it was chosen after, and whether it was a preferred one.
     private int? _next;
     private int _nextAfter = -1;
+    private bool _nextPreferred;
 
     public ClockTimer AutoPlayTimer { get; }
 
@@ -152,8 +156,11 @@ public sealed class PlaylistPlayer : ISettingsOwner
     public void ShowNext()
     {
         if (_playlist.Count == 0) return;
-        CurrentIndex = NextIndex();
+        var next = NextIndex();
+        CurrentWasPreferred = _nextPreferred && Script?.PeekNextMediaPath() is null;
+        CurrentIndex = next;
         LoadCurrent();
+        CurrentWasPreferred = false;
     }
 
     // A replay's recording decides what is shown while it lasts, so nothing is chosen for it.
@@ -168,10 +175,14 @@ public sealed class PlaylistPlayer : ISettingsOwner
 
     private int ChooseNext()
     {
+        _nextPreferred = false;
         var count = _playlist.Count;
         var candidates = Enumerable.Range(1, Math.Max(1, count - 1)).Select(step => (CurrentIndex + step) % count).ToList();
         if (Preferred is { } preferred && candidates.FirstOrDefault(i => preferred(_playlist[i]), -1) is var top and >= 0)
+        {
+            _nextPreferred = true;
             return top;
+        }
         if (Weight is { } weight)
             foreach (var candidate in candidates)
             {

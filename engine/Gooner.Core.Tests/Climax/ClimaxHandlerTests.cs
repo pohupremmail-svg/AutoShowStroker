@@ -51,6 +51,10 @@ public sealed class ClimaxHandlerTests : IDisposable
         public double SessionStartTime { get; set; }
         public double? RampCompleteAt { get; set; }
 
+        public Dictionary<int, double> Starts { get; } = [];
+
+        public double? PlannedStartOf(int segmentIndex) => Starts.TryGetValue(segmentIndex, out var at) ? at : null;
+
         public void SetFinaleAt(double? moment) => FinaleCalls.Add(moment);
         public void HoldFinalSegment() => Holds++;
         public void EndRhythm() => Stops++;
@@ -82,6 +86,45 @@ public sealed class ClimaxHandlerTests : IDisposable
             ["max_fake_climax_delay"] = _handler.MaxFakeClimaxDelay,
         };
         Assert.Equal(ClimaxHandler.Defaults.OrderBy(kv => kv.Key), actual.OrderBy(kv => kv.Key));
+    }
+
+    // --- the next moment "I'm coming" is said (the finale's run-in reads it) ---
+
+    // A fake has to be told exactly like the real thing, so whatever leads up to the one leads up
+    // to the other too: the next moment is whichever comes first.
+    [Fact]
+    public void the_next_climax_moment_is_the_finale_or_an_earlier_planned_fake()
+    {
+        _handler.ClimaxActive = true;
+        _handler.OnSessionPlanned(1000.0);
+        var finale = _handler.FinaleAt!.Value;
+        Assert.Equal(finale, _handler.NextClimaxMoment());
+
+        _handler.FakeClimaxActive = true;
+        _handler.FakeClimaxChance = 1.0;
+        _beat.Starts[3] = finale - 50;
+        _handler.OnPlanExtended(Beats(3));
+
+        Assert.Equal(finale - 50, _handler.NextClimaxMoment());
+    }
+
+    [Fact]
+    public void a_replays_recorded_fake_is_a_climax_moment_too()
+    {
+        _handler.OnSessionPlanned(5000.0, Script(climaxAt: 180.0, fakes: [40.0]));
+
+        Assert.Equal(5040.0, _handler.NextClimaxMoment()!.Value, precision: 3);
+    }
+
+    [Fact]
+    public void after_the_climax_there_is_no_next_moment()
+    {
+        _handler.ClimaxActive = true;
+        _handler.OnSessionPlanned(1000.0);
+
+        _handler.OnClimaxDue();
+
+        Assert.Null(_handler.NextClimaxMoment());
     }
 
     [Fact]

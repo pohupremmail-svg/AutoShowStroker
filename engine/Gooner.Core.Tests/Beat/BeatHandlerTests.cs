@@ -42,6 +42,29 @@ public sealed class BeatHandlerTests : IDisposable
         return seen;
     }
 
+    // When a queued segment will start - what the run-in to a planned fake reads. A segment ends at
+    // the first note past its planned end, so it can start up to one note gap later than planned,
+    // never earlier.
+    [Fact]
+    public void a_queued_segment_starts_when_planned_give_or_take_the_note_that_ends_the_one_before()
+    {
+        var started = new Dictionary<int, double>();
+        _handler.SegmentStarted += segment => started[segment.Index] = _time.Now;
+        _handler.StartBeat();
+        var planned = _handler.PlannedSegments.ToDictionary(s => s.Index, s => _handler.PlannedStartOf(s.Index)!.Value);
+
+        for (var t = 0; t < 400_00; t++)
+        {
+            _time.Now += 0.01;
+            _handler.Advance();
+        }
+
+        var gap = 1 / _handler.MinBeatFreq + 0.02;
+        foreach (var (index, at) in planned.Where(p => started.ContainsKey(p.Key)))
+            Assert.InRange(started[index] - at, -0.02, gap * (index - planned.Keys.Min() + 1));
+        Assert.Null(_handler.PlannedStartOf(9999));
+    }
+
     [Fact]
     public void default_selected_patterns_is_all_patterns() =>
         Assert.Equal(BeatHandler.BeatPatternsMap.Keys.ToHashSet(), _handler.SelectedBeatPatterns.ToHashSet());
