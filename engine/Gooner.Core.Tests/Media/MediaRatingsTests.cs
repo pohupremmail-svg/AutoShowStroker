@@ -355,6 +355,24 @@ public sealed class MediaRatingsTests : IDisposable
         Assert.Equal("moved.png", ratings.TopShows(5)[0].Path);
     }
 
+    // Checked before a top show is shown: the file at its path may be gone, or another one now.
+    [Fact]
+    public void a_kept_path_is_checked_against_the_file_it_leads_to_now()
+    {
+        var ratings = Ratings();
+        var path = Path.Combine(_tmp.FullName, "top.png");
+        File.WriteAllText(path, "the picture");
+        var fingerprint = ratings.Fingerprint(path)!;
+        ratings.Shown(fingerprint, path);
+        var top = ratings.TopShows(1)[0];
+
+        Assert.True(ratings.StillLeadsTo(top));
+        File.WriteAllText(path, "something else now");
+        Assert.False(ratings.StillLeadsTo(top));
+        File.Delete(path);
+        Assert.False(ratings.StillLeadsTo(top));
+    }
+
     // --- deleting ---
 
     [Fact]

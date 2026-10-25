@@ -176,7 +176,7 @@ public partial class Main
     }
 
     private void ShowLongTermStatistics() =>
-        _panels.Show(new LongTermStatisticsPanel(new LongTermStatistics(_app!.Score.GetHistory(), _app.Score.GetAllTimeBests())));
+        _panels.Show(new LongTermStatisticsPanel(new LongTermStatistics(_app!.Score.GetHistory(), _app.Score.GetAllTimeBests()), _app.Ratings, _app.Scheduler));
 
     private void ShowAchievements() => _panels.Show(new AchievementsPanel(
         new AchievementsOverview(_app!.Achievements, _app.Score.GetHistory()),

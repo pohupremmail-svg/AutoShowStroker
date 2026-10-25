@@ -226,6 +226,13 @@ public sealed class MediaRatings : ISettingsOwner
             .Take(count),
     ];
 
+    // Whether the kept path still leads to that medium - reads the file, so off the window's thread.
+    public bool StillLeadsTo(TopShow show)
+    {
+        ArgumentNullException.ThrowIfNull(show);
+        return MediaFingerprint.Of(show.Path, Key) == show.Fingerprint;
+    }
+
     // A path that no longer leads to the medium: the file is gone or something else is there now.
     public void ForgetPath(string fingerprint) => _paths.Remove(fingerprint);
 
