@@ -496,5 +496,8 @@
   "Tick what should go. Nothing is deleted before you confirm it.": "Coche ce qui doit partir. Rien n'est supprimé avant que tu confirmes.",
   "Where it is kept": "Où c'est rangé",
   "Your bests": "Tes records",
-  "Your files": "Tes fichiers"
+  "Your files": "Tes fichiers",
+  "Off": "Désactivé",
+  "Gentle": "Doux",
+  "Strong": "Fort"
 }

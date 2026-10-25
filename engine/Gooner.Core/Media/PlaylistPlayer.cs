@@ -103,6 +103,21 @@ public sealed class PlaylistPlayer : ISettingsOwner
     // Set while replaying a saved session. Null for a live one.
     public SessionScript? Script { get; set; }
 
+    // How much more or less often a medium should come than an ordinary one (MediaRatings, by
+    // path): each candidate for the next is taken with the chance weight / MaxWeight, the rest are
+    // passed over this time round. Null casts no die for it, so a seed plays what it always played.
+    public Func<string, double>? Weight { get; set; }
+    public double MaxWeight { get; set; } = 1.0;
+
+    // While set - the run-in to a climax - the next medium it says yes to comes first, whatever
+    // the weights say; with none in the playlist they decide as before.
+    public Func<string, bool>? Preferred { get; set; }
+
+    // The next medium, chosen when the one before it went up - so that what the stage got ready is
+    // what comes - and the medium it was chosen after.
+    private int? _next;
+    private int _nextAfter = -1;
+
     public ClockTimer AutoPlayTimer { get; }
 
     // --- session lifecycle ---
@@ -124,6 +139,7 @@ public sealed class PlaylistPlayer : ISettingsOwner
     {
         _playlist = [.. files];
         CurrentIndex = 0;
+        _next = null;
     }
 
     // Silences the clip that is playing. The rhythm is muted separately.
@@ -136,8 +152,33 @@ public sealed class PlaylistPlayer : ISettingsOwner
     public void ShowNext()
     {
         if (_playlist.Count == 0) return;
-        CurrentIndex = (CurrentIndex + 1) % _playlist.Count;
+        CurrentIndex = NextIndex();
         LoadCurrent();
+    }
+
+    // A replay's recording decides what is shown while it lasts, so nothing is chosen for it.
+    private int NextIndex()
+    {
+        if (Script?.PeekNextMediaPath() is not null) return (CurrentIndex + 1) % _playlist.Count;
+        if (_next is { } next && _nextAfter == CurrentIndex && next < _playlist.Count) return next;
+        _nextAfter = CurrentIndex;
+        _next = ChooseNext();
+        return _next.Value;
+    }
+
+    private int ChooseNext()
+    {
+        var count = _playlist.Count;
+        var candidates = Enumerable.Range(1, Math.Max(1, count - 1)).Select(step => (CurrentIndex + step) % count).ToList();
+        if (Preferred is { } preferred && candidates.FirstOrDefault(i => preferred(_playlist[i]), -1) is var top and >= 0)
+            return top;
+        if (Weight is { } weight)
+            foreach (var candidate in candidates)
+            {
+                var w = weight(_playlist[candidate]);
+                if (w >= MaxWeight || _random.Uniform(0, MaxWeight) < w) return candidate;
+            }
+        return candidates[0];
     }
 
     public void ShowPrev()
@@ -168,7 +209,7 @@ public sealed class PlaylistPlayer : ISettingsOwner
     // What ShowNext would put up: the recording's next medium in a replay, while it has one, and the
     // playlist's after that.
     private string? UpcomingPath() =>
-        Script?.PeekNextMediaPath() ?? (_playlist.Count > 0 ? _playlist[(CurrentIndex + 1) % _playlist.Count] : null);
+        Script?.PeekNextMediaPath() ?? (_playlist.Count > 0 ? _playlist[NextIndex()] : null);
 
     // How long the medium now on screen stays up. A replay takes the recorded gap; once the script
     // runs out the settings take over again.

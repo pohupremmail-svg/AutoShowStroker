@@ -509,6 +509,117 @@ public sealed class PlaylistPlayerTests : IDisposable
         Assert.Empty(_stage.Prepared);
     }
 
+    // --- what comes more and what less often (MediaRatings) ---
+
+    private PlaylistPlayer WeightedPlayer(Dictionary<string, double> weights, double maxWeight, double draw)
+    {
+        var player = new PlaylistPlayer(_stage, null, new ScriptedRandom { Uniform = () => draw }, _scheduler)
+        {
+            Weight = path => weights.GetValueOrDefault(Path.GetFileName(path), 1.0),
+            MaxWeight = maxWeight,
+        };
+        player.MediaShown += _shown.Add;
+        return player;
+    }
+
+    // Each candidate is taken with the chance weight / MaxWeight: a draw of 0.6 of 2 is 1.2, which
+    // a neutral medium (1) does not reach and a liked one (2) does.
+    [Fact]
+    public void a_candidate_is_taken_by_its_weight_and_the_rest_are_passed_over()
+    {
+        var files = Files("a.png", "plain.png", "skipped.png", "liked.png");
+        var player = WeightedPlayer(new() { ["skipped.png"] = 0.25, ["liked.png"] = 2.0 }, maxWeight: 2.0, draw: 0.6);
+        player.SetPlaylist(files);
+
+        player.LoadCurrent();
+        player.ShowNext();
+
+        Assert.Equal([files[0], files[3]], _shown);
+    }
+
+    [Fact]
+    public void what_is_got_ready_is_what_comes_next()
+    {
+        var files = Files("a.png", "skipped.png", "b.png");
+        var player = WeightedPlayer(new() { ["skipped.png"] = 0.1 }, maxWeight: 2.0, draw: 0.3);
+        player.SetPlaylist(files);
+
+        player.LoadCurrent();
+        player.ShowNext();
+
+        Assert.Equal([files[2]], _stage.Prepared.Take(1));
+        Assert.Equal([files[0], files[2]], _shown);
+    }
+
+    [Fact]
+    public void when_every_candidate_is_passed_over_the_next_one_comes_anyway()
+    {
+        var files = Files("a.png", "b.png", "c.png");
+        var player = WeightedPlayer(new() { ["b.png"] = 0.1, ["c.png"] = 0.1, ["a.png"] = 0.1 }, maxWeight: 2.0, draw: 0.9);
+        player.SetPlaylist(files);
+
+        player.LoadCurrent();
+        player.ShowNext();
+
+        Assert.Equal([files[0], files[1]], _shown);
+    }
+
+    // Without weights nothing is drawn for them, so a seed plays the session it always played.
+    [Fact]
+    public void without_weights_no_die_is_cast_for_them()
+    {
+        var draws = 0;
+        var player = new PlaylistPlayer(_stage, null, new ScriptedRandom { Uniform = () => { draws++; return 0.5; } }, _scheduler);
+        player.SetPlaylist(Files("a.mp4", "b.mp4", "c.mp4"));
+
+        player.LoadCurrent();
+        player.ShowNext();
+
+        Assert.Equal(0, draws);
+    }
+
+    [Fact]
+    public void rewinding_goes_back_to_the_one_before_whatever_it_weighs()
+    {
+        var files = Files("a.png", "skipped.png", "b.png");
+        var player = WeightedPlayer(new() { ["skipped.png"] = 0.1 }, maxWeight: 2.0, draw: 0.9);
+        player.SetPlaylist(files);
+        player.CurrentIndex = 2;
+
+        player.ShowPrev();
+
+        Assert.Equal([files[1]], _shown);
+    }
+
+    // The run-in to a climax: the top shows first, if the playlist has any.
+    [Fact]
+    public void while_something_is_preferred_the_next_preferred_one_comes()
+    {
+        var files = Files("a.png", "b.png", "top.png", "c.png");
+        var player = WeightedPlayer([], maxWeight: 2.0, draw: 0.1);
+        player.SetPlaylist(files);
+        player.Preferred = path => Path.GetFileName(path) == "top.png";
+
+        player.LoadCurrent();
+        player.ShowNext();
+
+        Assert.Equal([files[0], files[2]], _shown);
+    }
+
+    [Fact]
+    public void with_nothing_preferred_in_the_playlist_the_weights_decide()
+    {
+        var files = Files("a.png", "b.png", "c.png");
+        var player = WeightedPlayer(new() { ["b.png"] = 0.1 }, maxWeight: 2.0, draw: 0.3);
+        player.SetPlaylist(files);
+        player.Preferred = _ => false;
+
+        player.LoadCurrent();
+        player.ShowNext();
+
+        Assert.Equal([files[0], files[2]], _shown);
+    }
+
     private sealed class FakeStage : IMediaStage
     {
         public List<string> Calls { get; } = [];

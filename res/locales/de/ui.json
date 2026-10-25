@@ -496,5 +496,8 @@
   "Tick what should go. Nothing is deleted before you confirm it.": "Hak an, was weg soll. Gelöscht wird erst, wenn du es bestätigst.",
   "Where it is kept": "Wo es liegt",
   "Your bests": "Deine Bestwerte",
-  "Your files": "Deine Dateien"
+  "Your files": "Deine Dateien",
+  "Off": "Aus",
+  "Gentle": "Sanft",
+  "Strong": "Stark"
 }
