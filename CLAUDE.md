@@ -80,6 +80,23 @@ at the repo root.
   file, which only the render thread may do (`texture_clear` errors, a failing smoke run), and an
   open costs 10-40 ms. Scaling halves first (`ShrinkX2`) while the picture is twice too big, then
   Lanczos: Lanczos alone took half a second on 24 MP.
+- **What the user likes is learned from direct signals only** (`Gooner.Core.Media.MediaRatings`, the
+  user's design, 2026-10-25): a skip (early or, after 10 s, late), a rewind, and the keys up (hot) and
+  down (never again - and on to the next). Edges and climaxes were planned and dropped: they are about
+  a 10-s window and mostly about the rhythm. A medium is known by `MediaFingerprint` - its length and
+  three 64 KB samples, HMAC'd with a key of this install, so the file cannot be matched against
+  anyone's list - never by path or name, and worked out on a worker (`FingerprintCache`), never in a
+  frame. Raw counts are kept, not a score (new weights apply to the whole history); skips and rewinds
+  fade with a 120-day half-life, what a key said does not. The weighted shuffle (`PlaylistPlayer.Weight`,
+  each candidate taken with weight / MaxWeight) takes effect from the tenth session with a signal,
+  ramped in over ten more; up and down act at once. Until it would change anything the player casts no
+  die for it, so a seed plays what it always played. **The half minute before "I'm coming" prefers the
+  top shows** (shown most, early skips left out) - before a fake exactly as before the climax
+  (`ClimaxHandler.NextClimaxMoment`), or the pictures would tell which one is real; a showing the run-in
+  chose is not counted. Paths are kept for the top fifty only (`top_show_paths`, for the long-term
+  statistics' tiles, checked against the fingerprint before a picture is read) - never for the whole
+  library, which would be an inventory of the collection. Both files are disclosed and deleted under
+  Privacy & Data; Off in Settings > Playback learns nothing.
 - **Every dialog is a panel** (`godot/scripts/Panels/`), shown by the `PanelHost`
   over the whole window - start screen included, as a modal dialog blocked everything behind it -
   while the session plays on behind it. Panels are frosted glass (`Ui/Glass.cs`,
