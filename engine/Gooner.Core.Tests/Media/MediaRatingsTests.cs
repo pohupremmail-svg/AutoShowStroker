@@ -60,6 +60,36 @@ public sealed class MediaRatingsTests : IDisposable
         Assert.Equal("gentle", Ratings().Learning);
     }
 
+    [Fact]
+    public void the_counts_of_a_medium_can_be_read_back()
+    {
+        var ratings = Ratings();
+        ShownAndSkipped(ratings, "a", shown: 4, skipped: 1);
+        ratings.Skipped("a", MediaRatings.LateSkipSec);
+        ratings.Rewound("a");
+        ratings.MarkedHot("a");
+
+        Assert.Equal(new MediaCounts(4, 1, 1, 1, 1, 0), ratings.Counts("a"));
+        Assert.Equal(new MediaCounts(0, 0, 0, 0, 0, 0), ratings.Counts("unknown"));
+    }
+
+    // Until it would change anything, the player casts no die for it.
+    [Fact]
+    public void it_has_an_effect_once_past_the_threshold_or_once_a_key_was_pressed()
+    {
+        var ratings = Ratings();
+        ShownAndSkipped(ratings, "a", shown: 4, skipped: 1);
+        Assert.False(ratings.HasEffect);
+
+        ratings.MarkedHot("a");
+        Assert.True(ratings.HasEffect);
+
+        var other = new MediaRatings(new UserDataStore(Path.Combine(_tmp.FullName, "other")), null, _time);
+        SessionsWithASignal(other, 11);
+        Assert.True(other.HasEffect);
+        Assert.False(Ratings("off").HasEffect);
+    }
+
     // --- the threshold ---
 
     [Fact]

@@ -9,6 +9,9 @@ namespace Gooner.Core.Media;
 // One of the media shown most often, and where it was last seen.
 public sealed record TopShow(string Fingerprint, string Path, double Shows);
 
+// What is known about one medium, faded to now.
+public sealed record MediaCounts(double Shows, double EarlySkips, double LateSkips, double Rewinds, double Hot, double Never);
+
 // What the app learns about the user's media from what they do anyway: a medium skipped is one
 // they did not want, one brought back with a rewind one they did, and the two keys say it outright
 // - up for hot, down for never again. Nothing else counts: an edge or a climax is about the last ten
@@ -166,6 +169,17 @@ public sealed class MediaRatings : ISettingsOwner
     }
 
     // --- what it means ---
+
+    public MediaCounts Counts(string fingerprint)
+    {
+        if (!_media.TryGetValue(fingerprint, out var stored)) return new MediaCounts(0, 0, 0, 0, 0, 0);
+        var e = Faded(stored);
+        return new MediaCounts(e.Shows, e.Early, e.Late, e.Rewinds, e.Hot, e.Never);
+    }
+
+    // Whether any medium would come more or less often than another: past the threshold, or once a
+    // key has said so.
+    public bool HasEffect => On && (Ramp > 0 || _media.Values.Any(e => e.Hot > 0 || e.Never > 0));
 
     public double MaxWeight => Learning == "strong" ? 3.0 : 2.0;
     private double MinWeight => Learning == "strong" ? 0.125 : 0.25;
