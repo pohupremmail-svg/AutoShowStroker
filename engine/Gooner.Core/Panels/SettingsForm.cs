@@ -291,6 +291,14 @@ public sealed class SettingsForm
             return new ChoiceRow(name);
         }
 
+        ChoiceRow LearningChoice(MediaRatings ratings)
+        {
+            var options = MediaRatings.LearningChoices.Select(c => new LookOption(c.Value, L10n.T(c.Label))).ToList();
+            _choices["learning"] = new ChoiceSetting("learning", L10n.T("Learning:"), MediaRatings.SettingsGroup, options,
+                (string)MediaRatings.Defaults["learning"], ratings.Learning, v => ratings.Learning = v);
+            return new ChoiceRow("learning");
+        }
+
         ChoiceRow CharacterRow(CharacterChoice character)
         {
             _choices["character"] = CharacterSetting(character.Options, character.File);
@@ -313,6 +321,8 @@ public sealed class SettingsForm
                 Section(L10n.T("On screen")),
                 Toggle("show_record_chase", L10n.T("Show live personal-record chase"), SessionHud.SettingsGroup, SessionHud.Defaults, hud.ShowRecordChase, v => hud.ShowRecordChase = v),
                 Toggle("show_session_timer", L10n.T("Show session timer"), SessionHud.SettingsGroup, SessionHud.Defaults, hud.ShowSessionTimer, v => hud.ShowSessionTimer = v),
+                Section(L10n.T("What you like"), L10n.T("What you skip comes less often, what you rewind to more - once there have been about ten sessions to learn from. Up says hot, down never again, at once. Kept on this machine only, under Privacy & Data.")),
+                LearningChoice(app.Ratings),
                 new ResetRow("Playback"),
             ]),
             new(L10n.N("Beat & Rhythm"),

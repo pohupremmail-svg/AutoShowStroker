@@ -675,6 +675,7 @@ public sealed class GoonerApp : ISettingsOwner
     {
         ResetEdgeButton();
         Hud.Refresh();
+        RefreshWeights();
         if (!IsRunning) return;
         Climax.SettingsChanged();
         Beat.ReplanFromNextSegment();

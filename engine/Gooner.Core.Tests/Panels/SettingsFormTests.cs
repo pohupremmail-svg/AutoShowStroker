@@ -137,6 +137,37 @@ public sealed class SettingsFormTests : IDisposable
         Assert.Equal(1.23, _app.Player.MinDur, 9);
     }
 
+    // What the app learns from skips and rewinds: Off, Gentle or Strong, on the Playback tab.
+    [Fact]
+    public void learning_what_you_like_is_a_choice_on_the_playback_tab()
+    {
+        var learning = Form.Choices["learning"];
+        Assert.Equal(["off", "gentle", "strong"], learning.Options.Select(o => o.Value));
+        Assert.Equal("gentle", learning.Value);
+        Assert.Contains(Form.Tabs.Single(t => t.Title == "Playback").Rows, row => row is ChoiceRow { Name: "learning" });
+
+        learning.Value = "strong";
+        Form.Apply();
+
+        Assert.Equal("strong", _app.Ratings.Learning);
+        Assert.Equal("strong", _settings.GetString("MediaRatings/learning", ""));
+    }
+
+    // Switched off, the player stops weighing at once - not only from the next start.
+    [Fact]
+    public void switching_learning_off_stops_the_weights_at_once()
+    {
+        File.WriteAllText(Path.Combine(_tmp.FullName, "a.png"), "a picture");
+        StartSession();
+        _app.MarkHot();
+        Assert.NotNull(_app.Player.Weight);
+
+        Form.Choices["learning"].Value = "off";
+        Form.Apply();
+
+        Assert.Null(_app.Player.Weight);
+    }
+
     [Fact]
     public void accept_settings_casts_int_fields()
     {
