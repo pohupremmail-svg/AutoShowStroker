@@ -108,7 +108,6 @@
   "Session history": "Historique des sessions",
   "every recorded session and your personal records": "chaque session enregistrée et tes records personnels",
   "Saved sessions": "Sessions enregistrées",
-  "the sessions you saved to replay - the one thing here that stores the paths of your media files": "les sessions que tu as enregistrées pour les rejouer – la seule chose ici qui garde les chemins de tes fichiers médias",
   "Achievements": "Succès",
   "which achievements you have unlocked, and when": "les succès que tu as débloqués, et quand",
   "Custom rhythm patterns": "Mes rythmes",
@@ -502,5 +501,10 @@
   "Strong": "Fort",
   "What you like": "Ce qui te plaît",
   "What you skip comes less often, what you rewind to more - once there have been about ten sessions to learn from. Up says hot, down never again, at once. Kept on this machine only, under Privacy & Data.": "Ce que tu passes revient moins souvent, ce que tu rappelles plus souvent - dès qu'il y a une dizaine de sessions pour apprendre. Flèche haut veut dire chaud, flèche bas plus jamais, tout de suite. Reste uniquement sur cette machine, sous Confidentialité & données.",
-  "Learning:": "Apprentissage :"
+  "Learning:": "Apprentissage :",
+  "the sessions you saved to replay - they store the paths of your media files": "les sessions que tu as enregistrées pour les rejouer – elles gardent les chemins de tes fichiers médias",
+  "What you skip and like": "Ce que tu passes et ce que tu aimes",
+  "what the app learned from your skips, rewinds and the up and down keys - by a fingerprint of each file, never its name or path": "ce que l'appli a appris de ce que tu passes, de ce que tu rappelles et des flèches haut et bas – par une empreinte de chaque fichier, jamais par son nom ni son chemin",
+  "Paths of your top shows": "Chemins de tes plus vus",
+  "the last known paths of the 50 media shown most often, for the statistics": "les derniers chemins connus des 50 médias les plus montrés, pour les statistiques"
 }

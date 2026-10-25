@@ -553,6 +553,15 @@ public sealed class GoonerApp : ISettingsOwner
         Player.MaxWeight = Ratings.MaxWeight;
     }
 
+    // Privacy & Data: everything learned goes, the key with it, so the fingerprints known so far
+    // mean nothing any more.
+    public void ForgetRatings()
+    {
+        Ratings.Clear();
+        Fingerprints.Clear();
+        RefreshWeights();
+    }
+
     private double WeightOf(string path) => Fingerprints.Known(path) is { } fp ? Ratings.Weight(fp) : 1.0;
 
     // The files a folder pick came back with: shuffled into the playlist and played. Counts only in
