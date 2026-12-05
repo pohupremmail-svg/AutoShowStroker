@@ -31,7 +31,11 @@ public sealed class PrivacyData
     [
         new("session_history", L10n.N("Session history"), L10n.N("every recorded session and your personal records")),
         new("saved_sessions", L10n.N("Saved sessions"),
-            L10n.N("the sessions you saved to replay - the one thing here that stores the paths of your media files")),
+            L10n.N("the sessions you saved to replay - they store the paths of your media files")),
+        new("media_ratings", L10n.N("What you skip and like"),
+            L10n.N("what the app learned from your skips, rewinds and the up and down keys - by a fingerprint of each file, never its name or path")),
+        new("top_show_paths", L10n.N("Paths of your top shows"),
+            L10n.N("the last known paths of the 50 media shown most often, for the statistics")),
         new("achievements", L10n.N("Achievements"), L10n.N("which achievements you have unlocked, and when")),
         new("custom_patterns", L10n.N("Custom rhythm patterns"), L10n.N("the patterns you built in the pattern editor")),
         new("custom_phrase_files", L10n.N("Custom phrase files"), L10n.N("the callout files you added")),
@@ -116,6 +120,8 @@ public sealed class PrivacyData
         {
             ["session_history"] = _app.Score.GetHistory().Count,
             ["saved_sessions"] = store is null ? 0 : SessionFiles.LoadSavedSessions(store).Count,
+            ["media_ratings"] = _app.Ratings.Count,
+            ["top_show_paths"] = _app.Ratings.PathCount,
             ["achievements"] = _app.Achievements.UnlockedIds.Count,
             ["custom_patterns"] = _app.Beat.CustomBeatPatterns.Count,
             ["custom_phrase_files"] = _app.Callouts?.CustomPhraseFiles.Count ?? 0,
@@ -181,6 +187,12 @@ public sealed class PrivacyData
                     break;
                 case "saved_sessions":
                     _app.DataStore?.Delete(SessionFiles.SavedSessionsKey);
+                    break;
+                case "media_ratings":
+                    _app.ForgetRatings();
+                    break;
+                case "top_show_paths":
+                    _app.Ratings.ClearPaths();
                     break;
                 case "achievements":
                     // Cleared in memory too, or the next session end would write them back.

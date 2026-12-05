@@ -426,11 +426,69 @@ public sealed class PrivacyDataTests : IDisposable
         Assert.Empty(SessionFiles.LoadSavedSessions(_data));
     }
 
-    // This is the one category that carries paths into the data directory, and a user deciding
-    // what to wipe before handing the laptop over needs to know which one that is.
+    // A user deciding what to wipe before handing the laptop over needs to know which categories
+    // carry paths into the data directory - and that the ratings themselves do not.
+    [Theory]
+    [InlineData("saved_sessions")]
+    [InlineData("top_show_paths")]
+    public void the_entries_that_hold_media_paths_say_so(string key) =>
+        Assert.Contains("path", PrivacyData.Categories.Single(c => c.Key == key).Description, StringComparison.OrdinalIgnoreCase);
+
     [Fact]
-    public void the_saved_sessions_entry_says_it_holds_media_paths() =>
-        Assert.Contains("path", PrivacyData.Categories.Single(c => c.Key == "saved_sessions").Description, StringComparison.OrdinalIgnoreCase);
+    public void the_ratings_entry_says_it_holds_no_names()
+    {
+        var description = PrivacyData.Categories.Single(c => c.Key == "media_ratings").Description;
+
+        Assert.Contains("never", description, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // --- what the app learned from skips and rewinds ---
+
+    private void Learned()
+    {
+        _app.Ratings.Shown("one", "C:/media/one.png");
+        _app.Ratings.Skipped("one", 1);
+        _app.Ratings.Shown("two", "C:/media/two.png");
+        _app.Ratings.SessionEnded();
+    }
+
+    [Fact]
+    public void what_was_learned_and_the_kept_paths_are_counted()
+    {
+        Learned();
+
+        var counts = _privacy.CategoryCounts();
+
+        Assert.Equal(2, counts["media_ratings"]);
+        // "one" was skipped at once, which is no showing - only "two" is a top show.
+        Assert.Equal(1, counts["top_show_paths"]);
+    }
+
+    [Fact]
+    public void deleting_what_was_learned_takes_the_paths_and_the_key_with_it()
+    {
+        Learned();
+        var key = _app.Ratings.Key;
+
+        _privacy.ClearCategories(["media_ratings"]);
+
+        Assert.Equal(0, _privacy.CategoryCounts()["media_ratings"]);
+        Assert.Equal(0, _privacy.CategoryCounts()["top_show_paths"]);
+        Assert.False(File.Exists(_data.PathFor(Gooner.Core.Media.MediaRatings.DataKey)));
+        Assert.NotEqual(key, _app.Ratings.Key);
+    }
+
+    [Fact]
+    public void deleting_the_paths_keeps_what_was_learned()
+    {
+        Learned();
+
+        _privacy.ClearCategories(["top_show_paths"]);
+
+        Assert.Equal(2, _privacy.CategoryCounts()["media_ratings"]);
+        Assert.Equal(0, _privacy.CategoryCounts()["top_show_paths"]);
+        Assert.False(File.Exists(_data.PathFor(Gooner.Core.Media.MediaRatings.PathsKey)));
+    }
 
     [Fact]
     public void achievements_are_counted_and_deletable()

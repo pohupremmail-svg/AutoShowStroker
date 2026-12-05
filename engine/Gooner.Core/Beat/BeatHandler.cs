@@ -218,6 +218,20 @@ public sealed class BeatHandler : IFinalePlanner, ISettingsOwner
     // The segments queued behind the running one, oldest first.
     public IReadOnlyList<Segment> PlannedSegments => [.. Plan];
 
+    // When a queued segment is due to start: the running one's planned end plus what is queued
+    // before it. Each segment ends at the first note past its planned end, so it may start up to a
+    // note gap per segment later, never earlier. Null for one not in the queue.
+    public double? PlannedStartOf(int segmentIndex)
+    {
+        var at = CurrentSegmentEnd;
+        foreach (var segment in Plan)
+        {
+            if (segment.Index == segmentIndex) return at;
+            at += segment.DurationSec;
+        }
+        return null;
+    }
+
     internal List<Segment> Plan { get; } = [];
     internal double CurrentSegmentEnd { get; set; }
     internal int PatternAudibleCount { get; set; } = 1;

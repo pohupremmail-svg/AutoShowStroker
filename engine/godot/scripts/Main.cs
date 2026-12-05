@@ -80,7 +80,8 @@ public partial class Main : Control
     private Control _world = null!;
     private Vignette _vignette = null!;
     private ClimaxOverlay _climax = null!;
-    private GlassChip _chase = null!, _clockChip = null!;
+    private GlassChip _chase = null!, _clockChip = null!, _mark = null!;
+    private Tween? _markFade;
     private CalloutView _callout = null!;
     private TelepathyFrame? _telepathy;
     private double? _noteBefore, _lastNote, _nextNote;
@@ -174,6 +175,8 @@ public partial class Main : Control
         };
         _app.SessionEnded += () => _telepathy?.Cut();
         _app.Panicked += () => _telepathy?.Cut();
+        _app.MarkedHot += () => ShowMark(L10n.T("Hot - more of this"));
+        _app.MarkedNever += () => ShowMark(L10n.T("Never again"));
         Build();
         // Full screen the first time, and after that as the window was last left; a smoke run keeps
         // the fixed window it is checked at.
@@ -269,6 +272,9 @@ public partial class Main : Control
         _dock.Visible = running;
         _dock.MayFade = running && !_panels.AnyOpen;
         _dock.Previous.Disabled = _dock.Next.Disabled = _dock.Stop.Disabled = !running;
+        // Only while the app is learning what the user likes: switched off, they would say nothing.
+        _dock.Hot.Visible = _dock.Never.Visible = app.Ratings.Learning != "off";
+        _dock.Hot.Disabled = _dock.Never.Disabled = !running;
         _dock.Edge.Visible = app.EdgeButtonVisible;
         _dock.Edge.Disabled = !app.EdgeButtonEnabled;
         _dock.Edge.Text = app.EdgeButtonText;
@@ -454,6 +460,12 @@ public partial class Main : Control
             case Key.Right when running:
                 _app.Next();
                 break;
+            case Key.Up when running:
+                _app.MarkHot();
+                break;
+            case Key.Down when running:
+                _app.MarkNever();
+                break;
             case Key.O when ctrl:
                 OpenFolder();
                 break;
@@ -508,6 +520,9 @@ public partial class Main : Control
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest) Quit(0);
+        // Minimised or behind another window, a picture going up is not one the user saw.
+        else if (what == NotificationApplicationFocusOut) _app?.SetAttention(false);
+        else if (what == NotificationApplicationFocusIn) _app?.SetAttention(true);
     }
 
     // The one way out: a session still running is recorded, the stream is stopped, and the engine
@@ -668,6 +683,11 @@ public partial class Main : Control
         _world.AddChild(_chase);
         _chase.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, 16);
         _chase.GrowHorizontal = GrowDirection.Both;
+        _mark = new GlassChip();
+        _world.AddChild(_mark);
+        _mark.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, 110);
+        _mark.GrowHorizontal = GrowDirection.Both;
+        _mark.GrowVertical = GrowDirection.Begin;
         _rhythm = new RhythmBadge();
         _world.AddChild(_rhythm);
         _callout = new CalloutView();
@@ -711,6 +731,18 @@ public partial class Main : Control
         return card;
     }
 
+    // Up and down were heard: a word over the picture, gone again in a moment.
+    private void ShowMark(string text)
+    {
+        _markFade?.Kill();
+        _mark.Modulate = Colors.White;
+        _mark.Show(text);
+        _markFade = CreateTween();
+        _markFade.TweenInterval(1.1);
+        _markFade.TweenProperty(_mark, "modulate:a", 0f, 0.5);
+        _markFade.TweenCallback(Callable.From(() => _mark.Show(null)));
+    }
+
     private Dock BuildDock()
     {
         var app = _app!;
@@ -718,6 +750,8 @@ public partial class Main : Control
         dock.Previous.Pressed += app.Previous;
         dock.Stop.Pressed += app.Stop;
         dock.Next.Pressed += app.Next;
+        dock.Hot.Pressed += app.MarkHot;
+        dock.Never.Pressed += app.MarkNever;
         dock.Edge.Pressed += () => app.EdgeReached();
         dock.Mute.Pressed += app.ToggleMute;
         // The device's one control, beside Mute as on the Python side.

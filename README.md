@@ -42,6 +42,7 @@ One thing there is worth naming: a session you explicitly **save** records the p
 3. **During a session** your controls float on a glass dock over the picture — drag it anywhere, or throw it out of your way:
     * **Next Media:** `Right Arrow` key or Skip in the dock.
     * **Previous Media:** `Left Arrow` key or Previous in the dock.
+    * **Hot / Never again:** `Up Arrow` and `Down Arrow`, or the flame and the crossed circle in the dock. The app also learns from what you skip and rewind to: after about ten sessions, what you skip comes less often and what you bring back more, and the half minute before a climax prefers what you have seen most. It knows your files by a fingerprint, never by name, keeps it all on your machine and lets you switch it off (Settings > Playback) or delete it (Privacy & Data).
     * **Stop Session:** `Ctrl + Space` or Stop in the dock.
     * **I reached my Edge:** `E` or the button in the dock — a pause right now and a gentler beat behind it, with the climax pushed back by the length of the break rather than paid for with it. Hidden once the climax has been announced.
     * **Mute:** `M` or the speaker in the dock — silences beat sound and video audio together.

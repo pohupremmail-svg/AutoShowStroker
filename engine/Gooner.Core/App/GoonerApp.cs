@@ -56,6 +56,10 @@ public sealed record GoonerAppOptions
     // there was a log - the switch for one is among the settings it imports - so it is written
     // down here, once the log is configured.
     public MigrationReport? Migration { get; init; }
+
+    // The time of day, for what fades over months (MediaRatings) - the frame clock is the session's
+    // audio, which starts at zero. The system's when not given.
+    public TimeProvider? WallClock { get; init; }
 }
 
 // The session's conductor: src/GoonerApp.py without its window. The lifecycle (Start, Stop, the
@@ -78,6 +82,9 @@ public sealed class GoonerApp : ISettingsOwner
     // How long a denied session waits for the user to say what they actually did before ending on
     // its own. Long, because the answer is the point; capped, so it cannot sit there forever.
     public const int DeniedAnswerTimeoutMs = 30000;
+
+    // How long before "I'm coming" - the climax's or a fake's - the top shows are preferred.
+    public const double RunInSec = 30;
 
     public static string EdgeButtonDefaultText => L10n.T("I reached my Edge");
 
@@ -130,6 +137,9 @@ public sealed class GoonerApp : ISettingsOwner
         // In memory only - it holds media paths, which never go near the data directory.
         Recorder = new SessionRecorder(clock);
         Player = new PlaylistPlayer(stage, _settings, _random, Scheduler);
+        Ratings = new MediaRatings(_data, _settings, options.WallClock ?? TimeProvider.System);
+        // Through Ratings each time: its key changes when what it learned is deleted.
+        Fingerprints = new FingerprintCache(path => Ratings.Fingerprint(path), options.Post);
         Hud = new SessionHud(Score, _settings, Scheduler);
         Banner = new ClimaxBanner(Scheduler);
         Look = new Look(_settings);
@@ -164,6 +174,9 @@ public sealed class GoonerApp : ISettingsOwner
     public AchievementTracker Achievements { get; }
     public SessionRecorder Recorder { get; }
     public PlaylistPlayer Player { get; }
+    // What the user's skips, rewinds and the up and down keys say about their media.
+    public MediaRatings Ratings { get; }
+    public FingerprintCache Fingerprints { get; }
     public SessionHud Hud { get; }
     public ClimaxBanner Banner { get; }
     public Look Look { get; }
@@ -213,6 +226,9 @@ public sealed class GoonerApp : ISettingsOwner
     public event Action? HowItEndedAsked;
     public event Action? MediaSkipped;
     public event Action? MediaRepeated;
+    // Up and down were taken - the window shows that they were heard.
+    public event Action? MarkedHot;
+    public event Action? MarkedNever;
     // The panic key: the window minimises itself; anything else that has to become harmless right
     // now hangs off here.
     public event Action? Panicked;
@@ -255,6 +271,7 @@ public sealed class GoonerApp : ISettingsOwner
         // What actually played, in order, for the Session Explorer.
         Beat.SegmentStarted += segment => Recorder.SegmentStarted(segment);
         Player.MediaShown += path => Recorder.MediaShown(path);
+        Player.MediaShown += OnMediaShown;
 
         Climax.OutcomeDecided += OnOutcomeDecided;
         Climax.StatusChanged += Banner.Update;
@@ -328,6 +345,10 @@ public sealed class GoonerApp : ISettingsOwner
             SessionStarted?.Invoke();
             ResetEdgeButton();
             Beat.StartBeat(script);
+            RefreshWeights();
+            // The playlist from where it starts, so the next ones are known by the time they come.
+            var playlist = Player.Playlist;
+            Fingerprints.Want(playlist.Skip(Player.CurrentIndex).Concat(playlist.Take(Player.CurrentIndex)));
         }
         // No autoplay reschedule here: LoadMedia schedules the next change for a picture and
         // deliberately not for a clip, which advances when it ends.
@@ -375,6 +396,7 @@ public sealed class GoonerApp : ISettingsOwner
             EndSession(showStatistics: false);
         }
         Intiface?.Shutdown();
+        Fingerprints.Dispose();
     }
 
     // Everything that has to fall silent, and nothing that writes anything down. Does nothing once
@@ -398,6 +420,7 @@ public sealed class GoonerApp : ISettingsOwner
             Formatting.Clock.FormatClock(Score.LiveMetrics().GetValueOrDefault("total_dur_sec", 0)), showStatistics);
         Recorder.SessionEnded();
         Score.SessionEnded();
+        Ratings.SessionEnded();
         SessionEnded?.Invoke();
         // After the history entry, so a rule that counts sessions can count this one.
         NewAchievements = Achievements.Evaluate(Score.DeliverInfos(), Score.GetHistory());
@@ -409,6 +432,16 @@ public sealed class GoonerApp : ISettingsOwner
 
     public void Next()
     {
+        if (IsRunning && _onScreen is { } skipped)
+        {
+            var up = Clock.Now - _onScreenSince;
+            Fingerprints.WhenKnown(skipped, fp => Ratings.Skipped(fp, up));
+        }
+        MoveOn();
+    }
+
+    private void MoveOn()
+    {
         Player.ShowNext();
         Score.MediaSkipped();
         Callouts?.MediaSkipped();
@@ -418,10 +451,122 @@ public sealed class GoonerApp : ISettingsOwner
     public void Previous()
     {
         Player.ShowPrev();
+        if (IsRunning && _onScreen is { } back)
+            Fingerprints.WhenKnown(back, Ratings.Rewound);
         Score.MediaRepeated();
         Callouts?.MediaRepeated();
         MediaRepeated?.Invoke();
     }
+
+    // --- what the user's keys say about the medium on screen ---
+
+    private string? _onScreen;
+    private double _onScreenSince;
+    private bool _markedHot;
+    // Whether the user is looking: not while the window is minimised or behind another, nor after
+    // panic until it is back. A showing they did not see is not counted as one.
+    private bool _attention = true;
+
+    private void OnMediaShown(string path)
+    {
+        _onScreen = path;
+        _onScreenSince = Clock.Now;
+        _markedHot = false;
+        // One the run-in chose is not counted: the top shows would only climb for being them.
+        if (IsRunning && _attention && !Player.CurrentWasPreferred)
+            Fingerprints.WhenKnown(path, fp => Ratings.Shown(fp, path));
+        // Before the next one is chosen, which happens once this one is up.
+        UpdateRunIn();
+    }
+
+    // The run-in: in the last RunInSec before "I'm coming" - the climax's or a fake's alike, or the
+    // pictures would tell which one is real - the top shows of this playlist come first. Only once
+    // past the threshold: before it, "shown most" says nothing about the user.
+    private double? _runInFor;
+    private HashSet<string>? _runIn;
+
+    private void UpdateRunIn()
+    {
+        var moment = IsRunning && Ratings.Ramp > 0 ? Climax.NextClimaxMoment() : null;
+        if (moment is not { } at || at <= Clock.Now || at - Clock.Now > RunInSec)
+        {
+            _runInFor = null;
+            _runIn = null;
+            Player.Preferred = null;
+            return;
+        }
+        if (_runInFor != at || _runIn is null)
+        {
+            _runInFor = at;
+            _runIn = TopShowsOfThePlaylist();
+        }
+        Player.Preferred = _runIn.Count == 0 ? null : _runIn.Contains;
+    }
+
+    // The ten of the playlist shown most, by what is known of it so far - ten however large the
+    // folder, or the run-in to a climax over thousands of pictures would be hundreds of them, no
+    // different from the rest of the session (the user's call).
+    public const int RunInTopShows = 10;
+
+    private HashSet<string> TopShowsOfThePlaylist()
+    {
+        var playlist = Player.Playlist;
+        return [.. playlist
+            .Select(path => (Path: path, Shows: Fingerprints.Known(path) is { } fp ? Ratings.TopShowScore(fp) : 0))
+            .Where(m => m.Shows > 0)
+            .OrderByDescending(m => m.Shows)
+            .Take(Math.Min(playlist.Count, RunInTopShows))
+            .Select(m => m.Path)];
+    }
+
+    public void SetAttention(bool present) => _attention = present;
+
+    // Up: this one is hot. Once per showing - holding the key does not pile it on.
+    public void MarkHot()
+    {
+        if (!IsRunning || _onScreen is not { } path || _markedHot) return;
+        _markedHot = true;
+        Fingerprints.WhenKnown(path, fp =>
+        {
+            Ratings.MarkedHot(fp);
+            RefreshWeights();
+        });
+        MarkedHot?.Invoke();
+    }
+
+    // Down: never again, and on to the next one at once - nobody wants to keep looking at what they
+    // just ruled out. For the ratings it is a down, not a skip on top; the session counts it as the
+    // skip it also is.
+    public void MarkNever()
+    {
+        if (!IsRunning || _onScreen is not { } path) return;
+        Fingerprints.WhenKnown(path, fp =>
+        {
+            Ratings.MarkedNever(fp);
+            RefreshWeights();
+        });
+        MarkedNever?.Invoke();
+        MoveOn();
+    }
+
+    // The player casts its die for the weights only once they would change anything, so a seed
+    // plays what it always played until then.
+    public void RefreshWeights()
+    {
+        Player.Weight = Ratings.HasEffect ? WeightOf : null;
+        Player.MaxWeight = Ratings.MaxWeight;
+    }
+
+    // Privacy & Data: everything learned goes, the key with it, so the fingerprints known so far
+    // mean nothing any more.
+    public void ForgetRatings()
+    {
+        Ratings.Clear();
+        Fingerprints.Clear();
+        RefreshWeights();
+    }
+
+    private double WeightOf(string path) => Fingerprints.Known(path) is { } fp ? Ratings.Weight(fp) : 1.0;
 
     // The files a folder pick came back with: shuffled into the playlist and played. Counts only in
     // the log, never the folders - that would put the location of the collection on disk.
@@ -464,6 +609,7 @@ public sealed class GoonerApp : ISettingsOwner
     {
         Panicked?.Invoke();
         SetMuted(true);
+        _attention = false;
     }
 
     // --- what actually happened ---
@@ -542,6 +688,7 @@ public sealed class GoonerApp : ISettingsOwner
     {
         ResetEdgeButton();
         Hud.Refresh();
+        RefreshWeights();
         if (!IsRunning) return;
         Climax.SettingsChanged();
         Beat.ReplanFromNextSegment();

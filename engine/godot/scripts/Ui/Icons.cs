@@ -13,6 +13,8 @@ public static class Icons
         ["previous"] = "<path d='M19 20 9 12l10-8v16Z'/><path d='M5 19V5'/>",
         ["stop"] = "<rect x='6' y='6' width='12' height='12' rx='2'/>",
         ["next"] = "<path d='m5 4 10 8-10 8V4Z'/><path d='M19 5v14'/>",
+        ["hot"] = "<path d='M12 3c.6 3 5.5 5.2 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.6 1.4-4.3 2.6-5.3.2 1.9 1.1 3 2.4 3.6-.6-3.2.9-5.8.5-8.8Z'/>",
+        ["never"] = "<circle cx='12' cy='12' r='9'/><path d='m5.6 5.6 12.8 12.8'/>",
         ["sound"] = "<path d='M11 5 6 9H2v6h4l5 4V5Z'/><path d='M15.5 8.5a5 5 0 0 1 0 7'/><path d='M19 5a10 10 0 0 1 0 14'/>",
         ["muted"] = "<path d='M11 5 6 9H2v6h4l5 4V5Z'/><path d='m22 9-6 6'/><path d='m16 9 6 6'/>",
         ["settings"] = "<path d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'/>",

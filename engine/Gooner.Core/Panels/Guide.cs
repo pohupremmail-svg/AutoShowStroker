@@ -250,6 +250,9 @@ public static class Guide
             "<li><b>Ctrl+O</b> - Set/Change Gooning Folder</li>" +
             "<li><b>Right Arrow</b> - Next media (same as Skip in the dock)</li>" +
             "<li><b>Left Arrow</b> - Previous media (same as Previous in the dock)</li>" +
+            "<li><b>Up Arrow</b> - Hot: more of this one (once a showing)</li>" +
+            "<li><b>Down Arrow</b> - Never again: this one almost never comes back, and the next " +
+            "one is up at once</li>" +
             "<li><b>Ctrl+Space</b> - Stop the session</li>" +
             "<li><b>E</b> - I reached my Edge: a pause right now, and a gentler rhythm behind " +
             "it. Hidden once the climax has been announced.</li>" +
@@ -296,8 +299,8 @@ public static class Guide
             "commands. No media, no paths, no callouts, no session history.</p>" +
             "<h3>Where your data actually sits</h3>" +
             "<p>Staying on your machine still means it is written somewhere, so here it is. " +
-            "Your session history, custom rhythm patterns, custom phrase files, saved sessions " +
-            "and the media folders the picker remembers are plain JSON files in " +
+            "Your session history, custom rhythm patterns, custom phrase files, saved sessions, " +
+            "what you skip and like, and the media folders the picker remembers are plain JSON files in " +
             "<b>%LOCALAPPDATA%\\GoonerCock\\GoonerApp</b>. Your settings - sliders, toggles, " +
             "language - sit right next to them, in <b>settings.json</b>.</p>" +
             "<p>GoonerApp is portable, so deleting its folder does <i>not</i> remove any of " +

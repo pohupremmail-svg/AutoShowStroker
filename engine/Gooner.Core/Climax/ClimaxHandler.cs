@@ -142,6 +142,21 @@ public sealed class ClimaxHandler : ISettingsOwner
 
     public int ScriptedFakeCount => ScriptedFakeTimers.Count;
 
+    // When "I'm coming" is next said: the climax, or a fake planned or recorded before it. Whatever
+    // leads up to the one has to lead up to the other alike - the finale's pictures read this, and a
+    // run-in only the real climax got would tell which one is real. Null after the climax.
+    public double? NextClimaxMoment()
+    {
+        if (ClimaxTriggered) return null;
+        var moments = new List<double>();
+        if (FinaleAt is { } finale) moments.Add(finale);
+        foreach (var index in _plannedFakes)
+            if (_beat.PlannedStartOf(index) is { } at) moments.Add(at);
+        foreach (var timer in ScriptedFakeTimers)
+            if (timer.Active) moments.Add(Now + timer.RemainingMs / 1000.0);
+        return moments.Count == 0 ? null : moments.Min();
+    }
+
     internal List<ClockTimer> ScriptedFakeTimers { get; } = [];
 
     private double Now => _scheduler.Now;
