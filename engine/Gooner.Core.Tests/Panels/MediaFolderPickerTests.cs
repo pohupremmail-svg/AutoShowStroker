@@ -557,13 +557,42 @@ public sealed class MediaFolderPickerTests : IDisposable
     public void add_does_not_add_the_plain_spelling_of_a_folder_listed_another_way(string how)
     {
         var a = Folder("a", 1);
-        var listed = Spelled(a, how);
         var picker = Picker([]);
-        picker.Add(listed);
+        picker.Add(Spelled(a, how));
 
         Assert.False(picker.Add(a));
 
-        Assert.Equal([listed], picker.Folders);
+        Assert.Equal([a], picker.Folders);
+    }
+
+    // The dialog's folder goes in as a full path, as a drop's does: the list never shows two styles.
+    [Theory]
+    [InlineData("forward slashes")]
+    [InlineData("trailing separator")]
+    [InlineData("forward slashes and a trailing one")]
+    [InlineData("dot segments")]
+    public void add_stores_the_full_path(string how)
+    {
+        var a = Folder("a", 2);
+        var picker = Picker([]);
+
+        Assert.True(picker.Add(Spelled(a, how)));
+
+        Assert.Equal([a], picker.Folders);
+        Assert.Equal(2, picker.FilesByFolder[a].Count);
+    }
+
+    // What cannot be made a full path is kept as given, as before - and shown as not found.
+    [Fact]
+    public void add_keeps_a_path_that_cannot_be_made_full_as_given()
+    {
+        const string odd = "no\0such\0folder";
+        var picker = Picker([]);
+
+        Assert.True(picker.Add(odd));
+
+        Assert.Equal([odd], picker.Folders);
+        Assert.False(picker.CanStart);
     }
 
     [Fact]
@@ -587,7 +616,7 @@ public sealed class MediaFolderPickerTests : IDisposable
 
         Assert.Equal(0, picker.AddDropped([a, Path.Combine(a, "file0.png")]));
 
-        Assert.Single(picker.Folders);
+        Assert.Equal([a], picker.Folders);
     }
 
     [Fact]
@@ -687,5 +716,100 @@ public sealed class MediaFolderPickerTests : IDisposable
         picker.AddDropped([b]);
 
         Assert.Equal([a], ((JsonArray)_store.Load(MediaFolderPicker.StoreKey)!).Select(f => (string)f!));
+    }
+    // --- dropped folders are stored as full paths ---
+
+    [Theory]
+    [InlineData("forward slashes and a trailing one")]
+    [InlineData("dot segments")]
+    public void a_dropped_folder_is_stored_as_its_full_path(string how)
+    {
+        var a = Folder("a", 3);
+        var picker = Picker([]);
+
+        Assert.Equal(1, picker.AddDropped([Spelled(a, how)]));
+
+        Assert.Equal([a], picker.Folders);
+        Assert.Equal(3, picker.FilesByFolder[a].Count);
+    }
+
+    // Only folders already listed, every one usable: nothing is walked and the grid stays as it was.
+    [Fact]
+    public void a_drop_of_listed_folders_only_leaves_the_grid_alone()
+    {
+        var a = Folder("a", 20);
+        var b = Folder("b", 20);
+        var walked = Walked(out var scan);
+        var picker = Picker([a, b], scan);
+        picker.Resample(10);
+        var generation = picker.Generation;
+        var shown = picker.Thumbnails.ToList();
+        walked.Clear();
+
+        Assert.Equal(0, picker.AddDropped([a, Path.Combine(b, "file3.png"), Spelled(a, "forward slashes")]));
+
+        Assert.Empty(walked);
+        Assert.Equal(generation, picker.Generation);
+        Assert.Equal(shown, picker.Thumbnails);
+    }
+
+    // --- overlapping folders play every file once ---
+
+    private static int DistinctFiles(IEnumerable<string> files) =>
+        files.Select(Path.GetFullPath).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).Count();
+
+    [Fact]
+    public void start_plays_a_file_once_when_a_subfolder_is_dropped_onto_its_listed_parent()
+    {
+        var a = Folder("a", 2);
+        var sub = Folder(Path.Combine("a", "sub"), 3);
+        var picker = Picker([a]);
+        picker.AddDropped([sub]);
+        Assert.Equal([a, sub], picker.Folders);
+
+        var files = picker.Start();
+
+        Assert.Equal(5, files.Count);
+        Assert.Equal(5, DistinctFiles(files));
+    }
+
+    [Fact]
+    public void start_plays_a_file_once_when_a_parent_is_dropped_onto_its_listed_subfolder()
+    {
+        var a = Folder("a", 2);
+        var sub = Folder(Path.Combine("a", "sub"), 3);
+        var picker = Picker([sub]);
+        picker.AddDropped([a]);
+        Assert.Equal([sub, a], picker.Folders);
+
+        var files = picker.Start();
+
+        Assert.Equal(5, files.Count);
+        Assert.Equal(5, DistinctFiles(files));
+    }
+
+    // A list stored before spellings were told apart may name one folder twice.
+    [Fact]
+    public void start_plays_a_file_once_when_the_stored_list_names_one_folder_two_ways()
+    {
+        var a = Folder("a", 2);
+        _store.Save(MediaFolderPicker.StoreKey, new JsonArray(a, Spelled(a, "forward slashes and a trailing one")));
+
+        var files = Picker().Start();
+
+        Assert.Equal(2, files.Count);
+        Assert.Equal(2, DistinctFiles(files));
+    }
+
+    [WindowsFact]
+    public void start_plays_a_file_once_when_the_stored_list_names_one_folder_in_two_letter_cases()
+    {
+        var a = Folder("a", 2);
+        _store.Save(MediaFolderPicker.StoreKey, new JsonArray(a, a.ToUpperInvariant()));
+
+        var files = Picker().Start();
+
+        Assert.Equal(2, files.Count);
+        Assert.Equal(2, DistinctFiles(files));
     }
 }
