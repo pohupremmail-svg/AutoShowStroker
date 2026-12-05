@@ -530,5 +530,6 @@
   "Those settings could not be written. Try somewhere else.": "Impossible d'écrire ces paramètres. Essaie ailleurs.",
   "Settings exported": "Paramètres exportés",
   "Exported. Whoever imports it gets these settings - no folders, no device address.": "Exporté. Qui l'importe reçoit ces paramètres – sans dossiers, sans adresse d'appareil.",
-  "...and {0} more": "...et {0} de plus"
+  "...and {0} more": "...et {0} de plus",
+  "If this file came straight from Export and nobody changed it, that is a bug - please report it on GitHub and attach the file. It holds no folders and no addresses.": "Si ce fichier sort tout droit d'« Exporter » et que personne ne l'a modifié, c'est un bug – signale-le sur GitHub, fichier joint. Il ne contient ni dossiers ni adresses."
 }

@@ -244,6 +244,23 @@ public static class Guide
             "ticked. Add or remove files any time, changes apply immediately.</p>" +
             "<p>For the full Trigger Key reference and validation steps, see " +
             "<code>CONTRIBUTING.md</code> in the project repository.</p>"),
+        new("Folders & Settings",
+            "<h3>Picking your folders</h3>" +
+            "<p><b>Start Session</b> on the start screen opens the folder picker - so do <b>Ctrl+O</b> " +
+            "and the folder button in the dock during a session. Add folders with <b>Add Folder...</b>, " +
+            "or drag them from Explorer straight onto the picker; a file you drag in brings the folder " +
+            "it is in. Everything inside a folder is found, subfolders included, and a folder that sits " +
+            "inside another one you picked never plays a file twice.</p>" +
+            "<p>The picker remembers the folders you start with, for next time. <b>Privacy &amp; Data</b> " +
+            "shows them and forgets them on request.</p>" +
+            "<h3>Taking your settings along</h3>" +
+            "<p><b>Export...</b> at the foot of Settings saves everything the settings pages show into " +
+            "a file - as a backup, or as a setup to hand to someone else. It never holds a folder, one " +
+            "of your own characters or a device address, so it is safe to pass on.</p>" +
+            "<p><b>Import...</b> fills the pages from such a file. Nothing changes until you press " +
+            "<b>Save &amp; Close Settings</b>, and <b>Cancel</b> drops it again. Whatever the file holds that " +
+            "this install does not have - someone else's custom rhythm, say - is listed and left as it " +
+            "was.</p>"),
         new("Keyboard Shortcuts",
             "<h3>Playback</h3>" +
             "<ul>" +

@@ -18,6 +18,7 @@ public partial class GuidePanel : AppPanel
         ["On-Screen Display"] = "look",
         ["Characters"] = "person",
         ["Languages & Tones"] = "globe",
+        ["Folders & Settings"] = "folder",
         ["Keyboard Shortcuts"] = "keyboard",
         ["Privacy"] = "lock",
     };

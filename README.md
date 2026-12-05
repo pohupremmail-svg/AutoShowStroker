@@ -57,6 +57,7 @@ One thing there is worth naming: a session you explicitly **save** records the p
     * **Climax:** the earliest and latest point in the session the climax may land, whether it has to wait for difficulty ramping to finish first, and independent toggles/chances for ruined, denied, and fake climax outcomes.
     * **Callouts:** enable/disable, callout language, the tone mix, and how often callouts trigger.
     * **Look:** the note track, what the Hypno Ring does to the picture around it, colours and effects, and your character.
+    * **Export... / Import...** at the foot of the panel save all of it to a file and fill the pages from one again — a backup, or a setup to hand on. The file never holds a folder, one of your own characters or a device address, and an import changes nothing until you press **Save & Close Settings**.
 
 ## 🧍 Characters (Your Own VRM Models)
 

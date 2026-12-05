@@ -618,16 +618,19 @@ public partial class SettingsPanel : AppPanel
         import.FileSelected += path =>
         {
             var result = _form.ImportFile(path);
+            // The problems name the settings as the file does - exact, and meant for a bug report:
+            // an export the app wrote itself and nobody touched should never have any.
+            var report = L10n.T("If this file came straight from Export and nobody changed it, that is a bug - please report it on GitHub and attach the file. It holds no folders and no addresses.");
             if (!result.Read)
             {
-                Confirm.Tell(_host, L10n.T("Could not import"), string.Join("\n", result.Problems));
+                Confirm.Tell(_host, L10n.T("Could not import"), string.Join("\n", result.Problems) + "\n\n" + report);
                 return;
             }
             Build();
             // A file passed around may name a great many things this install lacks: the first few.
             if (result.Problems.Count > 0)
                 Confirm.Tell(_host, L10n.T("Imported - with a few exceptions"),
-                    L10n.T("Everything else is in the pages now; Save keeps it.") + "\n\n" + string.Join("\n", result.Listed(10)));
+                    L10n.T("Everything else is in the pages now; Save keeps it.") + "\n\n" + string.Join("\n", result.Listed(10)) + "\n\n" + report);
         };
         AddChild(export);
         AddChild(import);
