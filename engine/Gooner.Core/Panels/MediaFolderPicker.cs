@@ -94,7 +94,7 @@ public sealed class MediaFolderPicker
         return added;
     }
 
-    // One folder spelled two ways is one folder: Godot's dialog gives forward slashes, Explorer
+    // One folder (or file) spelled two ways is one: Godot's dialog gives forward slashes, Explorer
     // backslashes, a drop may carry a trailing separator or dot segments - and Windows ignores case.
     private static readonly StringComparer FolderCase = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
