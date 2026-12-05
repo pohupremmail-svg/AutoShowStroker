@@ -52,6 +52,7 @@ namespace Gooner.Engine;
 //   -- --panel=<n>        with --smoke-session: opens that panel over the running session.
 //                         The explorer's sample is built over --media=<folder>, scrubbed to
 //                         --scrub=<s>. --wait=<s> waits that long before the screenshot (0.4).
+//                         The picker takes --drop=<path;path...> as if dropped on the window.
 //   -- --data-dir=<path>  where the history, settings and saved sessions go (see AppPaths).
 public partial class Main : Control
 {

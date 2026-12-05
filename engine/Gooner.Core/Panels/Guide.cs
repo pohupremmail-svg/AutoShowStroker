@@ -247,7 +247,7 @@ public static class Guide
         new("Keyboard Shortcuts",
             "<h3>Playback</h3>" +
             "<ul>" +
-            "<li><b>Ctrl+O</b> - Set/Change Gooning Folder</li>" +
+            "<li><b>Ctrl+O</b> - Set/Change Gooning Folder (folders dropped onto that window are added too)</li>" +
             "<li><b>Right Arrow</b> - Next media (same as Skip in the dock)</li>" +
             "<li><b>Left Arrow</b> - Previous media (same as Previous in the dock)</li>" +
             "<li><b>Up Arrow</b> - Hot: more of this one (once a showing)</li>" +

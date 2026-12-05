@@ -126,7 +126,13 @@ public partial class Main
         ["updates"] = CheckForUpdates,
         // An exception nobody catches, thrown from a deferred call as a real one would be.
         ["crash"] = () => Callable.From(() => throw new InvalidOperationException("a smoke-run crash")).CallDeferred(),
-        ["picker"] = () => OpenFolder(AppPaths.UserArg("media") is { } media ? [media] : null),
+        ["picker"] = () =>
+        {
+            OpenFolder(AppPaths.UserArg("media") is { } media ? [media] : null);
+            // As if dropped on the window from Explorer.
+            if (AppPaths.UserArg("drop") is { } drop)
+                Callable.From(() => GetWindow().EmitSignal(Window.SignalName.FilesDropped, drop.Split(';'))).CallDeferred();
+        },
         ["explorer"] = ShowSampleExplorer,
         ["godot-components"] = () => _panels.Show(new LicensesPanel(AppPaths.Licenses, show: "Godot Engine components")),
     };
