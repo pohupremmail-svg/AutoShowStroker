@@ -68,10 +68,54 @@ public sealed class MediaFolderPicker
 
     public bool Add(string folder)
     {
-        if (string.IsNullOrEmpty(folder) || _folders.Contains(folder)) return false;
+        if (string.IsNullOrEmpty(folder) || Listed(folder)) return false;
         _folders.Add(folder);
         Rescan();
         return true;
+    }
+
+    // What was dropped on the window while the picker is open: a folder comes as itself, a file
+    // brings the folder it is in (any file - its folder may well hold media), anything else is
+    // skipped. New folders go to the end as full paths, in the order dropped, and are walked once
+    // for the whole drop; a drop that adds nothing leaves the grid as it was. How many were added.
+    public int AddDropped(IEnumerable<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var added = 0;
+        foreach (var path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path)) continue;
+            var folder = Directory.Exists(path) ? path : File.Exists(path) ? Path.GetDirectoryName(Path.GetFullPath(path)) : null;
+            if (folder is null || Comparable(folder) is not { } full || Listed(full)) continue;
+            _folders.Add(full);
+            added++;
+        }
+        if (added > 0) Rescan();
+        return added;
+    }
+
+    // One folder spelled two ways is one folder: Godot's dialog gives forward slashes, Explorer
+    // backslashes, a drop may carry a trailing separator or dot segments - and Windows ignores case.
+    private static readonly StringComparison FolderCase = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private bool Listed(string folder)
+    {
+        var key = Comparable(folder);
+        return _folders.Any(listed => Comparable(listed) is { } other && key is not null
+            ? string.Equals(other, key, FolderCase)
+            : string.Equals(listed, folder, StringComparison.Ordinal));
+    }
+
+    private static string? Comparable(string folder)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
+        {
+            return null;
+        }
     }
 
     public void Remove(int row)
