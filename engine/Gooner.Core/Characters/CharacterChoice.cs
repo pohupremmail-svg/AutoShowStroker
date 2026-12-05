@@ -114,6 +114,9 @@ public sealed class CharacterChoice : ISettingsOwner
         if (File != None && !Values.Contains(File)) Choose(First);
     }
 
+    // One of the user's own figures: it names their model, and means nothing without their folder.
+    public static bool IsOwn(string file) => file.StartsWith(OwnPrefix, StringComparison.Ordinal);
+
     private IEnumerable<string> Values => _bundled.Concat(_own.Select(name => OwnPrefix + name));
 
     private IReadOnlyList<LookOption> OptionsOf(IReadOnlyList<string> own) =>
