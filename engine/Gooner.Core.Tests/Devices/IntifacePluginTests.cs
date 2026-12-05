@@ -362,6 +362,71 @@ public sealed class IntifacePluginTests : IDisposable
         Assert.False(Plugin.Controller.Enabled);
     }
 
+    // 0.0.0.0 is what Intiface Central listens on. Taken as the address, it only ever came back as
+    // "Disconnected"; the tab says why instead, and nothing is asked, connected or remembered as consent.
+    [Theory]
+    [InlineData("ws://0.0.0.0:1", "0.0.0.0")]
+    [InlineData("ws://[::]:1", "[::]")]
+    public void enabling_with_a_wildcard_address_says_why_instead_of_connecting(string url, string host)
+    {
+        var tab = Tab();
+        tab.Server = url;
+
+        Assert.Equal(DeviceStep.Refused, tab.EnableClicked(true));
+
+        Assert.Equal(IntifaceControllerTests.WildcardMessage(host), tab.Error);
+        Assert.False(tab.Enabled);
+        Assert.False(Plugin.Controller.Enabled);
+        Assert.False(Plugin.Controller.HasWorker);
+        Assert.False(IntifaceConsent.Acknowledged(_settings));
+    }
+
+    // Output already on (the controller only believes it is - nothing is connected): an address
+    // edited to a wildcard is what stops the Save, with its own reason.
+    [Theory]
+    [InlineData("ws://0.0.0.0:1", "0.0.0.0")]
+    [InlineData("wss://[::]/buttplug", "[::]")]
+    [InlineData("ws://[::0]:1", "[::0]")]
+    [InlineData("ws://[::ffff:0.0.0.0]:1", "[::ffff:0.0.0.0]")]
+    [InlineData("ws://0:1", "0")]
+    public void a_wildcard_address_is_what_stops_the_save_while_output_is_on(string url, string typedHost)
+    {
+        Plugin.Controller.Pretend(enabled: true, "");
+        var tab = Tab();
+        tab.Server = url;
+
+        Assert.Contains(tab.ValidationError(), IntifaceControllerTests.WildcardMessages(url, typedHost));
+    }
+
+    [Theory]
+    [InlineData("ws://localhost:12345")]
+    [InlineData("ws://a-machine-the-user-picked:12345")]
+    [InlineData("ws://127.0.0.1:12345")]
+    [InlineData("ws://[::1]:12345")]
+    [InlineData("ws://192.168.1.20:12345")]
+    public void an_ordinary_address_does_not_stop_the_save_while_output_is_on(string url)
+    {
+        Plugin.Controller.Pretend(enabled: true, "");
+        var tab = Tab();
+        tab.Server = url;
+
+        Assert.Null(tab.ValidationError());
+    }
+
+    [Fact]
+    public void a_parked_wildcard_address_does_not_block_every_other_setting()
+    {
+        var form = new SettingsForm(_app);
+        form.Device!.Server = "ws://0.0.0.0:1";
+        form.Numbers["max_dur"].Value = 9;
+        form.Numbers["min_dur"].Value = 8;
+
+        Assert.True(form.Apply());
+
+        Assert.Equal(8, _app.Player.MinDur);
+        Assert.False(Plugin.Controller.Enabled);
+    }
+
     // "Don't ask me this again" is honoured - and only once it was ticked.
     [Fact]
     public void a_remembered_consent_is_not_asked_again()

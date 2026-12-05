@@ -85,6 +85,85 @@ public sealed class IntifaceControllerTests : IAsyncLifetime
         Assert.False(Controller.Enabled);
     }
 
+    // --- a wildcard address: where a server listens, never where a client connects ---
+
+    internal static string WildcardMessage(string host) => string.Format(
+        System.Globalization.CultureInfo.InvariantCulture,
+        "{0} is where a server listens, not an address to connect to. Enter the address Intiface Central " +
+        "shows for its server - or, with Intiface on a phone, the phone's address in your network.",
+        host);
+
+    // The host in the message is the one the user typed; where System.Uri spells it differently
+    // (`[::0]` comes back as `[::]`, `0` as `0.0.0.0`), either spelling is right.
+    internal static string[] WildcardMessages(string url, string typedHost) =>
+        [WildcardMessage(typedHost), WildcardMessage(new Uri(url).Host)];
+
+    // Accepted, the address only ever came back as "Disconnected": 0.0.0.0 and [::] are what Intiface
+    // Central listens on, and the one thing they can never be is where to connect.
+    [Theory]
+    [InlineData("ws://0.0.0.0:1", "0.0.0.0")]
+    [InlineData("ws://0.0.0.0", "0.0.0.0")]
+    [InlineData("wss://0.0.0.0:1", "0.0.0.0")]
+    [InlineData("ws://0.0.0.0:1/buttplug", "0.0.0.0")]
+    [InlineData("ws://[::]:1", "[::]")]
+    [InlineData("wss://[::]", "[::]")]
+    [InlineData("ws://[::]:1/buttplug", "[::]")]
+    [InlineData("ws://[::0]:1", "[::0]")]
+    [InlineData("ws://[0:0:0:0:0:0:0:0]:1", "[0:0:0:0:0:0:0:0]")]
+    [InlineData("ws://[::ffff:0.0.0.0]:1", "[::ffff:0.0.0.0]")]
+    [InlineData("ws://0:1", "0")]
+    public void switching_on_with_a_wildcard_address_says_why_it_cannot_work(string url, string typedHost)
+    {
+        var refused = Assert.Throws<ArgumentException>(() => Controller.Configure(true, url, 0.25, 0.75));
+
+        Assert.Contains(refused.Message, WildcardMessages(url, typedHost));
+        Assert.False(Controller.HasWorker);
+        Assert.False(Controller.Enabled);
+    }
+
+    // Validating only - nothing is switched on, so no name is looked up and nothing is contacted.
+    [Theory]
+    [InlineData("ws://localhost:12345")]
+    [InlineData("ws://a-machine-the-user-picked:12345")]
+    [InlineData("ws://127.0.0.1:12345")]
+    [InlineData("ws://[::1]:12345")]
+    [InlineData("ws://192.168.1.20:12345")]
+    [InlineData("wss://192.168.1.20:12345/buttplug")]
+    public void an_ordinary_address_is_not_taken_for_a_wildcard(string url) =>
+        IntifaceController.ValidateUrl(url);
+
+    // Like a half-typed one: parked in a tab while output stays off, it must not block a Save.
+    [Fact]
+    public void a_wildcard_address_is_kept_while_output_stays_off()
+    {
+        Controller.Configure(false, "ws://0.0.0.0:1", 0.2, 0.8);
+
+        Assert.False(Controller.HasWorker);
+        Assert.Equal("ws://0.0.0.0:1", Controller.ServerUrl);
+        Assert.Equal("ws://0.0.0.0:1", _settings.GetString("IntifaceController/server_url", ""));
+        Assert.Equal("Intiface disabled", Controller.Status);
+    }
+
+    // An older version accepted it, so it may be what is saved. That is no broken setting to throw
+    // away on load - the user is told what is wrong with it when they switch output on.
+    [Fact]
+    public void a_wildcard_address_saved_by_an_older_version_is_kept_and_explained_on_switching_on()
+    {
+        _settings.SetValue("IntifaceController/server_url", "ws://0.0.0.0:1");
+        _settings.SetValue("IntifaceController/min_position", 0.2);
+        _settings.SetValue("IntifaceController/max_position", 0.8);
+
+        _controller = new IntifaceController(_settings);
+
+        Assert.Equal("ws://0.0.0.0:1", Controller.ServerUrl);
+        Assert.Equal((0.2, 0.8), (Controller.MinPosition, Controller.MaxPosition));
+        Assert.Equal("Intiface disabled", Controller.Status);
+
+        var refused = Assert.Throws<ArgumentException>(() => Controller.Configure(true, Controller.ServerUrl, 0.2, 0.8));
+        Assert.Equal(WildcardMessage("0.0.0.0"), refused.Message);
+        Assert.False(Controller.HasWorker);
+    }
+
     // The address only has to be a real one when the feature is being switched on: a half-typed one
     // in a tab nobody is using must not block every other setting.
     [Fact]
