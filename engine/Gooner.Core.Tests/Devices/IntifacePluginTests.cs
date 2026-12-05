@@ -365,16 +365,16 @@ public sealed class IntifacePluginTests : IDisposable
     // 0.0.0.0 is what Intiface Central listens on. Taken as the address, it only ever came back as
     // "Disconnected"; the tab says why instead, and nothing is asked, connected or remembered as consent.
     [Theory]
-    [InlineData("ws://0.0.0.0:1", "0.0.0.0")]
-    [InlineData("ws://[::]:1", "[::]")]
-    public void enabling_with_a_wildcard_address_says_why_instead_of_connecting(string url, string host)
+    [InlineData("ws://0.0.0.0:1")]
+    [InlineData("ws://[::]:1")]
+    public void enabling_with_a_wildcard_address_says_why_instead_of_connecting(string url)
     {
         var tab = Tab();
         tab.Server = url;
 
         Assert.Equal(DeviceStep.Refused, tab.EnableClicked(true));
 
-        Assert.Equal(IntifaceControllerTests.WildcardMessage(host), tab.Error);
+        Assert.Equal(IntifaceControllerTests.WildcardMessage(new Uri(url).Host), tab.Error);
         Assert.False(tab.Enabled);
         Assert.False(Plugin.Controller.Enabled);
         Assert.False(Plugin.Controller.HasWorker);
@@ -384,18 +384,18 @@ public sealed class IntifacePluginTests : IDisposable
     // Output already on (the controller only believes it is - nothing is connected): an address
     // edited to a wildcard is what stops the Save, with its own reason.
     [Theory]
-    [InlineData("ws://0.0.0.0:1", "0.0.0.0")]
-    [InlineData("wss://[::]/buttplug", "[::]")]
-    [InlineData("ws://[::0]:1", "[::0]")]
-    [InlineData("ws://[::ffff:0.0.0.0]:1", "[::ffff:0.0.0.0]")]
-    [InlineData("ws://0:1", "0")]
-    public void a_wildcard_address_is_what_stops_the_save_while_output_is_on(string url, string typedHost)
+    [InlineData("ws://0.0.0.0:1")]
+    [InlineData("wss://[::]/buttplug")]
+    [InlineData("ws://[::0]:1")]
+    [InlineData("ws://[::ffff:0.0.0.0]:1")]
+    [InlineData("ws://0:1")]
+    public void a_wildcard_address_is_what_stops_the_save_while_output_is_on(string url)
     {
         Plugin.Controller.Pretend(enabled: true, "");
         var tab = Tab();
         tab.Server = url;
 
-        Assert.Contains(tab.ValidationError(), IntifaceControllerTests.WildcardMessages(url, typedHost));
+        Assert.Equal(IntifaceControllerTests.WildcardMessage(new Uri(url).Host), tab.ValidationError());
     }
 
     [Theory]
