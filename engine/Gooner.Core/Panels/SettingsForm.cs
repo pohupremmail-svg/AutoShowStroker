@@ -872,7 +872,13 @@ public sealed class SettingsForm
     }
 
     // A name from the file as a problem shows it: one could be most of a megabyte.
-    private static string Shown(string name) => name.Length <= ShownNameLength ? name : name[..(ShownNameLength - 1)] + "…";
+    private static string Shown(string name)
+    {
+        if (name.Length <= ShownNameLength) return name;
+        // Never between the two halves of an emoji.
+        var cut = char.IsHighSurrogate(name[ShownNameLength - 2]) ? ShownNameLength - 2 : ShownNameLength - 1;
+        return name[..cut] + "…";
+    }
 
     private static double? NumberIn(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == System.Text.Json.JsonValueKind.Number && value.TryGetValue<double>(out var number) ? number : null;
