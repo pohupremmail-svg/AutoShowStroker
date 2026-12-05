@@ -5,6 +5,7 @@ using Gooner.Core.App;
 using Gooner.Core.Beat;
 using Gooner.Core.Callouts;
 using Gooner.Core.Localization;
+using Gooner.Core.Logging;
 using Gooner.Core.Panels;
 using Gooner.Engine.Ui;
 using Gooner.Engine.Ui.Controls;
@@ -78,6 +79,7 @@ public partial class SettingsPanel : AppPanel
         Body.AddChild(row);
         Build();
 
+        Transfer();
         _changes = new Label { ThemeTypeVariation = "Hint", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         Buttons.AddChild(_changes);
         var cancel = AddButton(L10n.T("Cancel"), Reject);
@@ -576,6 +578,69 @@ public partial class SettingsPanel : AppPanel
         right.AddChild(choose);
         Show();
         return Line(Caption(L10n.T("Your own models:")), right);
+    }
+
+    // Export and Import at the foot: what the pages show, to a file and back. An import only fills
+    // the draft - Save applies it, Cancel drops it, as with "Reset this page".
+    private void Transfer()
+    {
+        var export = new FileDialog
+        {
+            FileMode = FileDialog.FileModeEnum.SaveFile,
+            Access = FileDialog.AccessEnum.Filesystem,
+            UseNativeDialog = true,
+            Title = L10n.T("Export Settings"),
+            Filters = ["*.json ; " + L10n.T("JSON Files")],
+            CurrentFile = "GoonerApp-settings.json",
+        };
+        export.FileSelected += path =>
+        {
+            try
+            {
+                _form.ExportFile(path);
+            }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                AppLog.Warning("SettingsDialog", "Could not export the settings: {0}", AppLog.Describe(e));
+                Confirm.Tell(_host, L10n.T("Could not export"), L10n.T("Those settings could not be written. Try somewhere else."));
+                return;
+            }
+            Confirm.Tell(_host, L10n.T("Settings exported"), L10n.T("Exported. Whoever imports it gets these settings - no folders, no device address."));
+        };
+        var import = new FileDialog
+        {
+            FileMode = FileDialog.FileModeEnum.OpenFile,
+            Access = FileDialog.AccessEnum.Filesystem,
+            UseNativeDialog = true,
+            Title = L10n.T("Import Settings"),
+            Filters = ["*.json ; " + L10n.T("JSON Files")],
+        };
+        import.FileSelected += path =>
+        {
+            var result = _form.ImportFile(path);
+            // The problems name the settings as the file does - exact, and meant for a bug report:
+            // an export the app wrote itself and nobody touched should never have any.
+            var report = L10n.T("If this file came straight from Export and nobody changed it, that is a bug - please report it on GitHub and attach the file. It holds no folders and no addresses.");
+            if (!result.Read)
+            {
+                Confirm.Tell(_host, L10n.T("Could not import"), string.Join("\n", result.Problems) + "\n\n" + report);
+                return;
+            }
+            Build();
+            // A file passed around may name a great many things this install lacks: the first few.
+            if (result.Problems.Count > 0)
+                Confirm.Tell(_host, L10n.T("Imported - with a few exceptions"),
+                    L10n.T("Everything else is in the pages now; Save keeps it.") + "\n\n" + string.Join("\n", result.Listed(10)) + "\n\n" + report);
+        };
+        AddChild(export);
+        AddChild(import);
+        var size = new Vector2I(900, 600);
+        var exportButton = new Button { Text = L10n.T("Export..."), ThemeTypeVariation = "Ghost", FocusMode = FocusModeEnum.None, TooltipText = L10n.T("Save these settings to a file - no folders, no device address.") };
+        exportButton.Pressed += () => export.PopupCentered(size);
+        var importButton = new Button { Text = L10n.T("Import..."), ThemeTypeVariation = "Ghost", FocusMode = FocusModeEnum.None, TooltipText = L10n.T("Fill the pages from an exported file; nothing changes until you save.") };
+        importButton.Pressed += () => import.PopupCentered(size);
+        Buttons.AddChild(exportButton);
+        Buttons.AddChild(importButton);
     }
 
     private void Save()

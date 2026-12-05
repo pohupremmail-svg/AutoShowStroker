@@ -39,6 +39,7 @@ public partial class FolderPickerPanel : AppPanel
     private readonly GridContainer _grid;
     private readonly List<Control> _cells = [];
     private readonly Godot.Timer _resize;
+    private readonly Label _dropNote;
     private int _builtGeneration = -1;
 
     public FolderPickerPanel(MediaFolderPicker picker, Action<IReadOnlyList<string>> start, IRandomSource random, ClockScheduler scheduler)
@@ -78,8 +79,11 @@ public partial class FolderPickerPanel : AppPanel
             Refresh();
         }, "Danger");
         _remove.Disabled = true;
-        var (folders, folderRows) = Widgets.Section(L10n.T("Folders"), trailing: Widgets.Row(add, _remove));
+        var (folders, folderRows) = Widgets.Section(L10n.T("Folders"), L10n.T("Add them with Add Folder... - or drop folders here from Explorer."),
+            trailing: Widgets.Row(add, _remove));
         folderRows.AddChild(_folders);
+        _dropNote = new Label { Text = L10n.T("Nothing new there: those folders are listed already, or what you dropped was neither a folder nor a file."), ThemeTypeVariation = "Hint", Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        folderRows.AddChild(_dropNote);
         Body.AddChild(folders);
 
         // Never remembered: a still, not a live decode, is what every opening starts with.
@@ -126,6 +130,20 @@ public partial class FolderPickerPanel : AppPanel
         Refresh();
     }
 
+    // Folders dropped on the window go into the list while the picker is open - here only, not on
+    // every screen (the user's call). A file brings its folder; nothing usable says so.
+    public override void _EnterTree() => GetWindow().FilesDropped += Dropped;
+
+    public override void _ExitTree() => GetWindow().FilesDropped -= Dropped;
+
+    private void Dropped(string[] paths)
+    {
+        // Closing fades out with the panel still in the tree, its stills already cancelled.
+        if (!IsOpen) return;
+        if (_picker.AddDropped(paths) > 0) Refresh();
+        else _dropNote.Visible = true;
+    }
+
     private (int Columns, int Count) GridSize()
     {
         var size = _scroll.Size;
@@ -139,6 +157,7 @@ public partial class FolderPickerPanel : AppPanel
         _folders.Clear();
         foreach (var row in _picker.Rows) _folders.AddItem(row);
         _remove.Disabled = true;
+        _dropNote.Visible = false;
         _startButton.Disabled = !_picker.CanStart;
         if (_scroll.Size.X <= 0) return;
         var (columns, count) = GridSize();

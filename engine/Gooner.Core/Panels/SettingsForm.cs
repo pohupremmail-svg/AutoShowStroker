@@ -188,6 +188,16 @@ public sealed record DeviceRow : SettingsRow;
 public sealed record LookPreviewRow : SettingsRow;
 public sealed record ResetRow(string Tab) : SettingsRow;
 
+// What an import of a settings file did: whether the file was read at all, and every value it held
+// that could not be taken over.
+public sealed record SettingsImport(bool Read, IReadOnlyList<string> Problems)
+{
+    // The first `max` problems, and how many more there are: a file passed around may name a great
+    // many things this install lacks, and a panel shows a few lines, not ten thousand.
+    public IReadOnlyList<string> Listed(int max) =>
+        Problems.Count <= max ? Problems : [.. Problems.Take(max), L10n.P(Problems.Count - max, "...and {0} more", "...and {0} more")];
+}
+
 // The title is the tab's name, which the form and the window find it by; it is shown translated.
 public sealed record SettingsTab(string Title, IReadOnlyList<SettingsRow> Rows)
 {
@@ -647,14 +657,14 @@ public sealed class SettingsForm
 
         var selected = _rhythms.Where(r => r.Value).Select(r => r.Key).ToList();
         _app.Beat.SelectedBeatPatterns = selected;
-        settings?.SetValue("BeatHandler/selected_beat_patterns", new JsonArray([.. selected.Select(s => (JsonNode)s)]));
+        settings?.SetValue(RhythmsKey, new JsonArray([.. selected.Select(s => (JsonNode)s)]));
 
         if (_app.Callouts is { } callouts)
         {
-            settings?.SetValue($"{CalloutHandler.SettingsGroup}/selected_lang", Language);
+            settings?.SetValue(CalloutLanguageKey, Language);
             callouts.SetLang(Language);
             callouts.SetTones(TickedTones());
-            settings?.SetValue($"{CalloutHandler.SettingsGroup}/selected_tones", new JsonArray([.. callouts.SelectedTones.Select(t => (JsonNode)t)]));
+            settings?.SetValue(TonesKey, new JsonArray([.. callouts.SelectedTones.Select(t => (JsonNode)t)]));
         }
 
         _app.UiLanguage.Choose(UiLanguage);
@@ -664,6 +674,226 @@ public sealed class SettingsForm
         AppLog.Info(Log, "Settings saved ({0} active rhythms)", selected.Count);
         return true;
     }
+
+    // --- export and import ---
+
+    // A file of the draft, as the panel shows it, under the keys settings.json has for each value -
+    // so it reads like the settings file. Never the folder of the user's own models, one of their own
+    // figures, the device's address or whether output is on: the file is meant to be passed on.
+    // An import only fills the draft; Save applies it, as any other change.
+    public const string FileFormat = "goonerapp-settings";
+    public const int FileVersion = 1;
+    private const long MaxFileBytes = 1024 * 1024;
+    private const int ShownNameLength = 60;
+    private static readonly string RhythmsKey = $"{BeatHandler.SettingsGroup}/selected_beat_patterns";
+    private static readonly string UiLanguageKey = $"{Localization.UiLanguage.SettingsGroup}/language";
+    private static readonly string CalloutLanguageKey = $"{CalloutHandler.SettingsGroup}/selected_lang";
+    private static readonly string TonesKey = $"{CalloutHandler.SettingsGroup}/selected_tones";
+    private static readonly string MinPositionKey = $"{IntifaceController.SettingsGroup}/min_position";
+    private static readonly string MaxPositionKey = $"{IntifaceController.SettingsGroup}/max_position";
+    private static readonly System.Text.Json.JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    public string Export()
+    {
+        var settings = new JsonObject();
+        foreach (var number in _numbers.Values) settings[$"{number.Group}/{number.Name}"] = number.Stored;
+        foreach (var toggle in _toggles.Values) settings[$"{toggle.Group}/{toggle.Name}"] = toggle.Value;
+        foreach (var choice in _choices.Values)
+            if (!CharacterChoice.IsOwn(choice.Value)) settings[$"{choice.Group}/{choice.Key}"] = choice.Value;
+        settings[RhythmsKey] = Names(_rhythms);
+        if (_app.Callouts is not null)
+        {
+            settings[CalloutLanguageKey] = Language;
+            settings[TonesKey] = Names(_tones);
+        }
+        settings[UiLanguageKey] = UiLanguage;
+        if (Device is { } device)
+        {
+            settings[MinPositionKey] = Math.Round(device.MinimumPercent / 100, 6);
+            settings[MaxPositionKey] = Math.Round(device.MaximumPercent / 100, 6);
+        }
+        var file = new JsonObject { ["format"] = FileFormat, ["version"] = FileVersion, ["settings"] = settings };
+        return file.ToJsonString(Indented);
+    }
+
+    public void ExportFile(string path)
+    {
+        File.WriteAllText(path, Export(), new System.Text.UTF8Encoding(false));
+        AppLog.Info(Log, "Settings exported");
+    }
+
+    // Every value the file holds that this form knows is taken if it can be used, and named in the
+    // problems if not - the draft keeps what it had there, nothing is clamped or guessed. Keys it
+    // does not know are passed over in silence: from a newer app, or left out of the file on purpose.
+    public SettingsImport Import(string json)
+    {
+        if (SettingsIn(json) is not { } settings)
+        {
+            AppLog.Info(Log, "Settings import refused: not a settings file");
+            return new SettingsImport(false, [L10n.T("This is not a settings file exported by GoonerApp.")]);
+        }
+        var problems = new List<string>();
+        bool Has(string key, out JsonNode? value) => settings.TryGetPropertyValue(key, out value);
+        void Unusable(string key) => problems.Add(L10n.F("{0}: the value in the file could not be used, so it was left as it was.", key));
+
+        foreach (var number in _numbers.Values)
+        {
+            var key = $"{number.Group}/{number.Name}";
+            if (!Has(key, out var value)) continue;
+            // Onto the slider's step, as a typed value goes.
+            if (NumberIn(value) is { } v && v >= number.Min && v <= number.Max && (!number.IsInt || v == Math.Floor(v))) number.Value = number.Slider.Snap(v);
+            else Unusable(key);
+        }
+        foreach (var toggle in _toggles.Values)
+        {
+            var key = $"{toggle.Group}/{toggle.Name}";
+            if (!Has(key, out var value)) continue;
+            if (value is JsonValue flag && flag.TryGetValue<bool>(out var on)) toggle.Value = on;
+            else Unusable(key);
+        }
+        foreach (var choice in _choices.Values)
+        {
+            var key = $"{choice.Group}/{choice.Key}";
+            if (!Has(key, out var value)) continue;
+            if (TextIn(value) is { } text && choice.Options.Any(o => o.Value == text)) choice.Value = text;
+            else Unusable(key);
+        }
+        void Ticks(string key, Dictionary<string, bool> ticks)
+        {
+            if (!Has(key, out var value)) return;
+            if (NamesIn(value) is not { } names)
+            {
+                Unusable(key);
+                return;
+            }
+            foreach (var name in ticks.Keys.ToList()) ticks[name] = names.Contains(name);
+            foreach (var stranger in names.Where(name => !ticks.ContainsKey(name)).Distinct())
+                problems.Add(L10n.F("{0}: there is no {1} here, so it was left out.", key, Shown(stranger)));
+        }
+        Ticks(RhythmsKey, _rhythms);
+        if (_app.Callouts is not null)
+        {
+            if (Has(CalloutLanguageKey, out var lang))
+            {
+                if (TextIn(lang) is { } code && Languages.Contains(code)) Language = code;
+                else Unusable(CalloutLanguageKey);
+            }
+            Ticks(TonesKey, _tones);
+        }
+        if (Has(UiLanguageKey, out var ui))
+        {
+            if (TextIn(ui) is { } code && UiLanguages.Any(o => o.Value == code)) UiLanguage = code;
+            else Unusable(UiLanguageKey);
+        }
+        if (Device is { } device)
+        {
+            // Fractions in the file, percent on the tab - to its tenth, as the tab shows them.
+            void End(string key, Action<double> set)
+            {
+                if (!Has(key, out var value)) return;
+                if (NumberIn(value) is { } v && v >= 0 && v <= 1) set(Math.Round(v * 100, 1));
+                else Unusable(key);
+            }
+            End(MinPositionKey, v => device.MinimumPercent = v);
+            End(MaxPositionKey, v => device.MaximumPercent = v);
+        }
+        AppLog.Info(Log, "Settings imported ({0} problems)", problems.Count);
+        return new SettingsImport(true, problems);
+    }
+
+    // A file the user picked: read only if it is one - a settings file is a few kilobytes.
+    public SettingsImport ImportFile(string path)
+    {
+        string json;
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists) return Refused(L10n.T("There is no such file."), "no such file");
+            if (file.Length > MaxFileBytes) return Refused(L10n.T("This file is far too large to be a settings file."), "too large");
+            json = File.ReadAllText(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            AppLog.Warning(Log, "Could not read a settings file to import: {0}", AppLog.Describe(e));
+            return Refused(L10n.T("The file could not be read."), "unreadable");
+        }
+        return Import(json);
+    }
+
+    private static SettingsImport Refused(string why, string logged)
+    {
+        AppLog.Info(Log, "Settings import refused: {0}", logged);
+        return new SettingsImport(false, [why]);
+    }
+
+    // The "settings" of a file in the format, any version from the first on; null for anything else.
+    // The file comes from anywhere, so it is checked whole before a value of it is touched: a key
+    // twice, or a string no UTF-16 can hold, would otherwise throw halfway through the import.
+    private static JsonObject? SettingsIn(string json)
+    {
+        JsonNode? root;
+        try
+        {
+            using (var document = System.Text.Json.JsonDocument.Parse(json, new System.Text.Json.JsonDocumentOptions { AllowDuplicateProperties = false }))
+                Readable(document.RootElement);
+            root = JsonNode.Parse(json);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+        return root is JsonObject file
+            && TextIn(file["format"]) == FileFormat
+            && NumberIn(file["version"]) is { } version && version >= 1 && version == Math.Floor(version)
+            && file["settings"] is JsonObject settings
+            ? settings
+            : null;
+    }
+
+    // Every name and every string read once: one that cannot be throws here, before the import.
+    private static void Readable(System.Text.Json.JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case System.Text.Json.JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                {
+                    _ = property.Name;
+                    Readable(property.Value);
+                }
+                break;
+            case System.Text.Json.JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray()) Readable(item);
+                break;
+            case System.Text.Json.JsonValueKind.String:
+                _ = element.GetString();
+                break;
+        }
+    }
+
+    // A name from the file as a problem shows it: one could be most of a megabyte.
+    private static string Shown(string name)
+    {
+        if (name.Length <= ShownNameLength) return name;
+        // Never between the two halves of an emoji.
+        var cut = char.IsHighSurrogate(name[ShownNameLength - 2]) ? ShownNameLength - 2 : ShownNameLength - 1;
+        return name[..cut] + "…";
+    }
+
+    private static double? NumberIn(JsonNode? node) =>
+        node is JsonValue value && value.GetValueKind() == System.Text.Json.JsonValueKind.Number && value.TryGetValue<double>(out var number) ? number : null;
+
+    private static string? TextIn(JsonNode? node) =>
+        node is JsonValue value && value.GetValueKind() == System.Text.Json.JsonValueKind.String ? value.GetValue<string>() : null;
+
+    private static List<string>? NamesIn(JsonNode? node)
+    {
+        if (node is not JsonArray array) return null;
+        var names = array.Select(TextIn).ToList();
+        return names.Contains(null) ? null : [.. names.OfType<string>()];
+    }
+
+    private static JsonArray Names(Dictionary<string, bool> ticks) => [.. ticks.Where(t => t.Value).Select(t => (JsonNode)t.Key)];
 
     // Falls back to the default tone rather than saving an empty mix: the handler would fall back
     // at draw time anyway, and this way the form does not claim no tone is active while one plainly

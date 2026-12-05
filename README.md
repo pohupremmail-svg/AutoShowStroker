@@ -38,7 +38,7 @@ One thing there is worth naming: a session you explicitly **save** records the p
    * The `.exe` isn't code-signed, so Windows SmartScreen or your antivirus may flag it as unrecognized. If you want to double-check it yourself before running it, scan the downloaded file with [VirusTotal](https://www.virustotal.com/).
    * **Coming from 0.14 or older** (a single `GoonerApp.exe`)? Just start the new one. Your settings, session history, custom patterns, phrase files and saved sessions come along on their own the first time it starts — settings the old version kept in the Windows registry are moved into `settings.json` and the registry key is removed. The old `GoonerApp.exe` can be deleted afterwards.
    * **Updating later:** unpack the new version and delete the old folder. Your data does not live in it, so nothing is lost.
-2. **Load Folder:** Click **Start Session** on the start screen (or press `Ctrl + O`) and select the folders containing your images and videos. The session starts right away.
+2. **Load Folder:** Click **Start Session** on the start screen (or press `Ctrl + O`) and select the folders containing your images and videos — or drag them from Explorer onto the folder picker. The session starts right away.
 3. **During a session** your controls float on a glass dock over the picture — drag it anywhere, or throw it out of your way:
     * **Next Media:** `Right Arrow` key or Skip in the dock.
     * **Previous Media:** `Left Arrow` key or Previous in the dock.
@@ -57,6 +57,7 @@ One thing there is worth naming: a session you explicitly **save** records the p
     * **Climax:** the earliest and latest point in the session the climax may land, whether it has to wait for difficulty ramping to finish first, and independent toggles/chances for ruined, denied, and fake climax outcomes.
     * **Callouts:** enable/disable, callout language, the tone mix, and how often callouts trigger.
     * **Look:** the note track, what the Hypno Ring does to the picture around it, colours and effects, and your character.
+    * **Export... / Import...** at the foot of the panel save all of it to a file and fill the pages from one again — a backup, or a setup to hand on. The file never holds a folder, one of your own characters or a device address, and an import changes nothing until you press **Save & Close Settings**.
 
 ## 🧍 Characters (Your Own VRM Models)
 

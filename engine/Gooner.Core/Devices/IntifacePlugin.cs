@@ -224,7 +224,7 @@ public sealed class DeviceSettings
         try
         {
             IntifaceController.ValidatePositions(low, high);
-            if (enabling) IntifaceController.ValidateUrl(url);
+            if (enabling) IntifaceController.ValidateUrlToConnect(url);
         }
         catch (ArgumentException e)
         {

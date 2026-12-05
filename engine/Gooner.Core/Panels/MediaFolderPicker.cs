@@ -66,12 +66,71 @@ public sealed class MediaFolderPicker
             ? [.. stored.OfType<JsonValue>().Select(v => (string?)v).OfType<string>()]
             : [];
 
+    // The dialog's folder, as a full path like a dropped one, so the list never shows two styles.
     public bool Add(string folder)
     {
-        if (string.IsNullOrEmpty(folder) || _folders.Contains(folder)) return false;
-        _folders.Add(folder);
+        if (string.IsNullOrEmpty(folder) || Listed(folder)) return false;
+        _folders.Add(Comparable(folder) ?? folder);
         Rescan();
         return true;
+    }
+
+    // What was dropped on the window while the picker is open: a folder comes as itself, a file
+    // brings the folder it is in (any file - its folder may well hold media), anything else is
+    // skipped. New folders go to the end as full paths, in the order dropped, and are walked once
+    // for the whole drop; a drop that adds nothing leaves the grid as it was. How many were added.
+    public int AddDropped(IEnumerable<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var added = 0;
+        foreach (var path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path)) continue;
+            if (FolderOf(path) is not { } full || Listed(full)) continue;
+            _folders.Add(full);
+            added++;
+        }
+        if (added > 0) Rescan();
+        return added;
+    }
+
+    // One folder (or file) spelled two ways is one: Godot's dialog gives forward slashes, Explorer
+    // backslashes, a drop may carry a trailing separator or dot segments - and Windows ignores case.
+    private static readonly StringComparer FolderCase = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private bool Listed(string folder)
+    {
+        if (Comparable(folder) is not { } key) return _folders.Contains(folder);
+        return _folders.Any(listed => FolderCase.Equals(Comparable(listed) ?? listed, key));
+    }
+
+    // The folder a dropped path stands for, as a full path, or null. One look at the disk per path:
+    // Explorer hands over every selected file, and a drop of thousands runs in the frame.
+    private static string? FolderOf(string path)
+    {
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            return null;
+        }
+        var full = Comparable(path);
+        return full is null ? null : attributes.HasFlag(FileAttributes.Directory) ? full : Path.GetDirectoryName(full);
+    }
+
+    private static string? Comparable(string folder)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
+        {
+            return null;
+        }
     }
 
     public void Remove(int row)
@@ -127,6 +186,8 @@ public sealed class MediaFolderPicker
     public IReadOnlyList<string> Start()
     {
         _store?.Save(StoreKey, new JsonArray([.. _folders.Select(f => (JsonNode)f)]));
-        return [.. _files.Values.SelectMany(files => files)];
+        // Folders may overlap - one inside another, or one stored twice by an older version - and a
+        // file is still played once.
+        return [.. _files.Values.SelectMany(files => files).DistinctBy(file => Comparable(file) ?? file, FolderCase)];
     }
 }

@@ -20,7 +20,19 @@ public sealed class GuideTests
 
     [Fact]
     public void the_tabs_in_their_order() =>
-        Assert.Equal(["Beats & Rhythm", "On-Screen Display", "Characters", "Languages & Tones", "Keyboard Shortcuts", "Privacy"], Titles);
+        Assert.Equal(["Beats & Rhythm", "On-Screen Display", "Characters", "Languages & Tones", "Folders & Settings", "Keyboard Shortcuts", "Privacy"], Titles);
+
+    // The two ways in that have no button of their own to explain them: dropping folders on the
+    // picker, and carrying the settings over in a file.
+    [Fact]
+    public void folders_and_settings_say_how_to_drop_folders_and_export_and_import_the_settings()
+    {
+        var text = Text("Folders & Settings");
+
+        Assert.Contains("drag", text, StringComparison.Ordinal);
+        Assert.Contains("Export...", text, StringComparison.Ordinal);
+        Assert.Contains("Import...", text, StringComparison.Ordinal);
+    }
 
     // Translated a block at a time - a heading, a paragraph, a list - so a sentence reworded costs
     // the translation of its paragraph rather than of the whole topic.
