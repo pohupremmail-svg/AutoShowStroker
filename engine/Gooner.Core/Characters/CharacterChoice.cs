@@ -129,7 +129,7 @@ public sealed class CharacterChoice : ISettingsOwner
     private string? PathOf(string file)
     {
         if (file == None) return null;
-        if (file.StartsWith(OwnPrefix, StringComparison.Ordinal))
+        if (IsOwn(file))
             return Folder is null ? null : System.IO.Path.Combine(Folder, file[OwnPrefix.Length..]);
         return _dir is null ? null : System.IO.Path.Combine(_dir, file);
     }

@@ -590,7 +590,7 @@ public partial class SettingsPanel : AppPanel
             Access = FileDialog.AccessEnum.Filesystem,
             UseNativeDialog = true,
             Title = L10n.T("Export Settings"),
-            Filters = ["*.json"],
+            Filters = ["*.json ; " + L10n.T("JSON Files")],
             CurrentFile = "GoonerApp-settings.json",
         };
         export.FileSelected += path =>
@@ -601,8 +601,11 @@ public partial class SettingsPanel : AppPanel
             }
             catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
-                Confirm.Tell(_host, L10n.T("Can't export the settings"), AppLog.Describe(e));
+                AppLog.Warning("SettingsDialog", "Could not export the settings: {0}", AppLog.Describe(e));
+                Confirm.Tell(_host, L10n.T("Could not export"), L10n.T("Those settings could not be written. Try somewhere else."));
+                return;
             }
+            Confirm.Tell(_host, L10n.T("Settings exported"), L10n.T("Exported. Whoever imports it gets these settings - no folders, no device address."));
         };
         var import = new FileDialog
         {
@@ -610,20 +613,21 @@ public partial class SettingsPanel : AppPanel
             Access = FileDialog.AccessEnum.Filesystem,
             UseNativeDialog = true,
             Title = L10n.T("Import Settings"),
-            Filters = ["*.json"],
+            Filters = ["*.json ; " + L10n.T("JSON Files")],
         };
         import.FileSelected += path =>
         {
             var result = _form.ImportFile(path);
             if (!result.Read)
             {
-                Confirm.Tell(_host, L10n.T("Can't import these settings"), string.Join("\n", result.Problems));
+                Confirm.Tell(_host, L10n.T("Could not import"), string.Join("\n", result.Problems));
                 return;
             }
             Build();
+            // A file passed around may name a great many things this install lacks: the first few.
             if (result.Problems.Count > 0)
                 Confirm.Tell(_host, L10n.T("Imported - with a few exceptions"),
-                    L10n.T("Everything else is in the pages now; Save keeps it.") + "\n\n" + string.Join("\n", result.Problems));
+                    L10n.T("Everything else is in the pages now; Save keeps it.") + "\n\n" + string.Join("\n", result.Listed(10)));
         };
         AddChild(export);
         AddChild(import);
