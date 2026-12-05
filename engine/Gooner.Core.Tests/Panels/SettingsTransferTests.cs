@@ -326,6 +326,14 @@ public sealed class SettingsTransferTests : IDisposable
     [InlineData("{\"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": null}")]
     [InlineData("{\"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": [{\"GoonerApp/min_dur\": 5.5}]}")]
     [InlineData("{\"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": \"GoonerApp/min_dur\"}")]
+    // crafted: a key twice, at the top or among the settings
+    [InlineData("{\"format\": \"goonerapp-settings\", \"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": {\"GoonerApp/min_dur\": 5.5}}")]
+    [InlineData("{\"format\": \"goonerapp-settings\", \"version\": 1, \"version\": 1, \"settings\": {\"GoonerApp/min_dur\": 5.5}}")]
+    [InlineData("{\"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": {\"GoonerApp/min_dur\": 5.5, \"GoonerApp/min_dur\": 3.5}}")]
+    // crafted: an escaped lone surrogate, which is no text at all
+    [InlineData("{\"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": {\"GoonerApp/min_dur\": 3.5, \"BeatHandler/selected_beat_patterns\": [\"\\ud800\"]}}")]
+    [InlineData("{\"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": {\"GoonerApp/min_dur\": 3.5, \"Look/\\udc00\": \"ring\"}}")]
+    [InlineData("{\"format\": \"goonerapp-\\ud800settings\", \"version\": 1, \"settings\": {\"GoonerApp/min_dur\": 3.5}}")]
     public void what_is_not_a_settings_file_is_refused_and_changes_nothing(string json)
     {
         Form.Numbers["min_dur"].Value = 1.2;
@@ -886,16 +894,129 @@ public sealed class SettingsTransferTests : IDisposable
         Assert.Equal(7, Form.Numbers["min_pause_dur"].Value);
     }
 
-    // As a typed value is: rounded to the setting's decimals, and nothing to report.
+    // As a typed value is: put onto the slider's step (SliderSpec.Snap), and nothing to report.
+    // Steps: min_dur 0.1, pause_chance 0.001, min_beat_dur 1, edge_pause_dur 5.
     [Fact]
-    public void a_value_between_the_steps_is_rounded_as_a_typed_one_is()
+    public void a_value_between_the_steps_goes_onto_the_step_as_a_typed_one_does()
     {
-        var result = Form.Import(FileWith(("GoonerApp/min_dur", "2.346"), ("BeatHandler/pause_chance", "0.1234")));
+        var result = Form.Import(FileWith(
+            ("GoonerApp/min_dur", "2.346"),
+            ("BeatHandler/pause_chance", "0.1234"),
+            ("BeatHandler/min_beat_dur", "1.4"),
+            ("BeatHandler/edge_pause_dur", "12")));
 
         Assert.True(result.Read);
         Assert.Empty(result.Problems);
-        Assert.Equal(2.35, Form.Numbers["min_dur"].Value);
+        Assert.Equal(2.3, Form.Numbers["min_dur"].Value);
         Assert.Equal(0.123, Form.Numbers["pause_chance"].Value);
+        Assert.Equal(1, Form.Numbers["min_beat_dur"].Value);
+        Assert.Equal(10, Form.Numbers["edge_pause_dur"].Value);
+    }
+
+    // --- a crafted file through ImportFile ---
+
+    [Fact]
+    public void a_file_with_a_key_twice_is_refused_through_a_file_too()
+    {
+        var path = Path.Combine(_tmp.FullName, "crafted.json");
+        File.WriteAllText(path, "{\"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": {\"GoonerApp/min_dur\": 3.5, \"GoonerApp/min_dur\": 2.5}}");
+        var before = Draft(Form);
+
+        var result = Form.ImportFile(path);
+
+        Assert.False(result.Read);
+        Assert.Equal(Form.Import("nonsense").Problems, result.Problems);
+        AssertSameDraft(before, Draft(Form));
+    }
+
+    [Fact]
+    public void a_file_with_a_lone_surrogate_is_refused_through_a_file_too()
+    {
+        var path = Path.Combine(_tmp.FullName, "surrogate.json");
+        File.WriteAllText(path, "{\"format\": \"goonerapp-settings\", \"version\": 1, \"settings\": {\"CalloutHandler/selected_tones\": [\"shy\", \"\\ud800\"]}}");
+        var before = Draft(Form);
+
+        var result = Form.ImportFile(path);
+
+        Assert.False(result.Read);
+        Assert.Equal(Form.Import("nonsense").Problems, result.Problems);
+        AssertSameDraft(before, Draft(Form));
+    }
+
+    // --- a long list of problems ---
+
+    // A file from an install with a hundred custom rhythms: every one is a problem, but the panel
+    // shows the first few and how many more there are.
+    [Fact]
+    public void a_long_list_of_problems_is_shown_as_its_first_lines_and_how_many_more()
+    {
+        var names = new JsonArray([.. Enumerable.Range(0, 120).Select(i => (JsonNode)$"Stranger {i}")]);
+
+        var result = Form.Import(FileWith(("BeatHandler/selected_beat_patterns", names.ToJsonString())));
+
+        Assert.True(result.Read);
+        Assert.Equal(120, result.Problems.Count);
+        var listed = result.Listed(10);
+        Assert.Equal(11, listed.Count);
+        Assert.Equal(result.Problems.Take(10), listed.Take(10));
+        Assert.Contains("110", listed[10], StringComparison.Ordinal);
+        Assert.Equal(result.Problems, result.Listed(120));
+        Assert.Equal(result.Problems, result.Listed(500));
+    }
+
+    // A megabyte-long name never reaches the screen whole: cut, with an ellipsis, and the problem
+    // still says which setting it is about.
+    [Fact]
+    public void a_very_long_name_is_cut_in_its_problem()
+    {
+        var name = new string('x', 5000);
+
+        var result = Form.Import(FileWith(("CalloutHandler/selected_tones", new JsonArray("shy", name).ToJsonString())));
+
+        Assert.True(result.Read);
+        var problem = Assert.Single(result.Problems);
+        Assert.True(problem.Length < 200, $"{problem.Length} characters");
+        Assert.Contains("CalloutHandler/selected_tones", problem, StringComparison.Ordinal);
+        Assert.Contains(name[..50], problem, StringComparison.Ordinal);
+        Assert.DoesNotContain(name[..61], problem, StringComparison.Ordinal);
+        Assert.True(problem.Contains('…', StringComparison.Ordinal) || problem.Contains("...", StringComparison.Ordinal), problem);
+    }
+
+    // --- values inside their ranges come back whole too ---
+
+    [Fact]
+    public void an_exported_draft_of_values_inside_their_ranges_comes_back_whole()
+    {
+        foreach (var number in Form.Numbers.Values) number.Value = number.Slider.At(0.37);
+        Assert.Contains(Form.Numbers.Values, n => n.Value != Math.Round(n.Value));
+        var exported = Form.Export();
+        var expected = Draft(Form);
+        ChangeEverything(Form);
+
+        var result = Form.Import(exported);
+
+        Assert.True(result.Read);
+        Assert.Empty(result.Problems);
+        AssertSameDraft(expected, Draft(Form));
+    }
+
+    [Fact]
+    public void a_stroke_range_inside_its_bounds_comes_back_whole()
+    {
+        var (app, _) = DeviceApp();
+        var form = new SettingsForm(app);
+        form.Device!.MinimumPercent = 23.5;
+        form.Device.MaximumPercent = 61.2;
+        var exported = form.Export();
+        var expected = Draft(form);
+        form.Device.MinimumPercent = 30;
+        form.Device.MaximumPercent = 70;
+
+        var result = form.Import(exported);
+
+        Assert.True(result.Read);
+        Assert.Empty(result.Problems);
+        AssertSameDraft(expected, Draft(form));
     }
 
     // One of the user's own figures is one of the choice's options while the draft has its folder.
