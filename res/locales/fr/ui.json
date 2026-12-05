@@ -515,5 +515,18 @@
   "Top shows": "Les plus vus",
   "What came up most often. The less you skip something and the more you rewind to it, the higher it climbs.": "Ce qui est revenu le plus souvent. Moins tu passes quelque chose et plus tu le rappelles, plus il grimpe.",
   "Add them with Add Folder... - or drop folders here from Explorer.": "Ajoute-les avec « Ajouter un dossier... » – ou glisse simplement des dossiers ici depuis l'Explorateur.",
-  "Nothing new there: those folders are listed already, or what you dropped was neither a folder nor a file.": "Rien de nouveau : ces dossiers sont déjà dans la liste, ou ce que tu as glissé n'est ni un dossier ni un fichier."
+  "Nothing new there: those folders are listed already, or what you dropped was neither a folder nor a file.": "Rien de nouveau : ces dossiers sont déjà dans la liste, ou ce que tu as glissé n'est ni un dossier ni un fichier.",
+  "This is not a settings file exported by GoonerApp.": "Ce n'est pas un fichier de paramètres exporté par GoonerApp.",
+  "{0}: the value in the file could not be used, so it was left as it was.": "{0} : la valeur du fichier n'était pas utilisable, alors rien n'a changé.",
+  "{0}: there is no {1} here, so it was left out.": "{0} : {1} n'existe pas ici, alors je l'ai laissé de côté.",
+  "There is no such file.": "Ce fichier n'existe pas.",
+  "This file is far too large to be a settings file.": "Ce fichier est bien trop gros pour être un fichier de paramètres.",
+  "Export Settings": "Exporter les paramètres",
+  "Can't export the settings": "Impossible d'exporter les paramètres",
+  "Import Settings": "Importer des paramètres",
+  "Can't import these settings": "Impossible d'importer ces paramètres",
+  "Imported - with a few exceptions": "Importé – à quelques exceptions près",
+  "Everything else is in the pages now; Save keeps it.": "Tout le reste est maintenant dans les pages – « Enregistrer & fermer » le garde.",
+  "Save these settings to a file - no folders, no device address.": "Enregistrer ces paramètres dans un fichier – sans dossiers, sans adresse d'appareil.",
+  "Fill the pages from an exported file; nothing changes until you save.": "Remplir les pages depuis un fichier exporté ; rien ne change tant que tu n'enregistres pas."
 }

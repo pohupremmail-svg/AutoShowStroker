@@ -515,5 +515,18 @@
   "Top shows": "Top-Shows",
   "What came up most often. The less you skip something and the more you rewind to it, the higher it climbs.": "Was am häufigsten dran war. Je seltener du etwas überspringst und je öfter du es zurückholst, desto weiter steigt es.",
   "Add them with Add Folder... - or drop folders here from Explorer.": "Füg sie über „Ordner hinzufügen...“ hinzu – oder zieh Ordner aus dem Explorer einfach hier rein.",
-  "Nothing new there: those folders are listed already, or what you dropped was neither a folder nor a file.": "Nichts Neues dabei: Die Ordner sind schon in der Liste, oder was du reingezogen hast, ist weder Ordner noch Datei."
+  "Nothing new there: those folders are listed already, or what you dropped was neither a folder nor a file.": "Nichts Neues dabei: Die Ordner sind schon in der Liste, oder was du reingezogen hast, ist weder Ordner noch Datei.",
+  "This is not a settings file exported by GoonerApp.": "Das ist keine Einstellungsdatei, die GoonerApp exportiert hat.",
+  "{0}: the value in the file could not be used, so it was left as it was.": "{0}: Mit dem Wert aus der Datei konnte ich nichts anfangen, also bleibt es, wie es war.",
+  "{0}: there is no {1} here, so it was left out.": "{0}: {1} gibt es hier nicht, also hab ich das weggelassen.",
+  "There is no such file.": "Diese Datei gibt es nicht.",
+  "This file is far too large to be a settings file.": "Die Datei ist viel zu groß für eine Einstellungsdatei.",
+  "Export Settings": "Einstellungen exportieren",
+  "Can't export the settings": "Einstellungen lassen sich nicht exportieren",
+  "Import Settings": "Einstellungen importieren",
+  "Can't import these settings": "Diese Einstellungen lassen sich nicht importieren",
+  "Imported - with a few exceptions": "Importiert – mit ein paar Ausnahmen",
+  "Everything else is in the pages now; Save keeps it.": "Alles andere steht jetzt auf den Seiten – „Speichern & schließen“ behält es.",
+  "Save these settings to a file - no folders, no device address.": "Diese Einstellungen in eine Datei speichern – ohne Ordner, ohne Geräteadresse.",
+  "Fill the pages from an exported file; nothing changes until you save.": "Die Seiten aus einer exportierten Datei füllen; geändert wird erst, wenn du speicherst."
 }

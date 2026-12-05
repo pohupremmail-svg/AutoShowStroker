@@ -5,6 +5,7 @@ using Gooner.Core.App;
 using Gooner.Core.Beat;
 using Gooner.Core.Callouts;
 using Gooner.Core.Localization;
+using Gooner.Core.Logging;
 using Gooner.Core.Panels;
 using Gooner.Engine.Ui;
 using Gooner.Engine.Ui.Controls;
@@ -78,6 +79,7 @@ public partial class SettingsPanel : AppPanel
         Body.AddChild(row);
         Build();
 
+        Transfer();
         _changes = new Label { ThemeTypeVariation = "Hint", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         Buttons.AddChild(_changes);
         var cancel = AddButton(L10n.T("Cancel"), Reject);
@@ -576,6 +578,62 @@ public partial class SettingsPanel : AppPanel
         right.AddChild(choose);
         Show();
         return Line(Caption(L10n.T("Your own models:")), right);
+    }
+
+    // Export and Import at the foot: what the pages show, to a file and back. An import only fills
+    // the draft - Save applies it, Cancel drops it, as with "Reset this page".
+    private void Transfer()
+    {
+        var export = new FileDialog
+        {
+            FileMode = FileDialog.FileModeEnum.SaveFile,
+            Access = FileDialog.AccessEnum.Filesystem,
+            UseNativeDialog = true,
+            Title = L10n.T("Export Settings"),
+            Filters = ["*.json"],
+            CurrentFile = "GoonerApp-settings.json",
+        };
+        export.FileSelected += path =>
+        {
+            try
+            {
+                _form.ExportFile(path);
+            }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                Confirm.Tell(_host, L10n.T("Can't export the settings"), AppLog.Describe(e));
+            }
+        };
+        var import = new FileDialog
+        {
+            FileMode = FileDialog.FileModeEnum.OpenFile,
+            Access = FileDialog.AccessEnum.Filesystem,
+            UseNativeDialog = true,
+            Title = L10n.T("Import Settings"),
+            Filters = ["*.json"],
+        };
+        import.FileSelected += path =>
+        {
+            var result = _form.ImportFile(path);
+            if (!result.Read)
+            {
+                Confirm.Tell(_host, L10n.T("Can't import these settings"), string.Join("\n", result.Problems));
+                return;
+            }
+            Build();
+            if (result.Problems.Count > 0)
+                Confirm.Tell(_host, L10n.T("Imported - with a few exceptions"),
+                    L10n.T("Everything else is in the pages now; Save keeps it.") + "\n\n" + string.Join("\n", result.Problems));
+        };
+        AddChild(export);
+        AddChild(import);
+        var size = new Vector2I(900, 600);
+        var exportButton = new Button { Text = L10n.T("Export..."), ThemeTypeVariation = "Ghost", FocusMode = FocusModeEnum.None, TooltipText = L10n.T("Save these settings to a file - no folders, no device address.") };
+        exportButton.Pressed += () => export.PopupCentered(size);
+        var importButton = new Button { Text = L10n.T("Import..."), ThemeTypeVariation = "Ghost", FocusMode = FocusModeEnum.None, TooltipText = L10n.T("Fill the pages from an exported file; nothing changes until you save.") };
+        importButton.Pressed += () => import.PopupCentered(size);
+        Buttons.AddChild(exportButton);
+        Buttons.AddChild(importButton);
     }
 
     private void Save()
