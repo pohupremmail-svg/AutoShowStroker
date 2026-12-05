@@ -1,3 +1,4 @@
+using System.Net;
 using Gooner.Core.Localization;
 using Gooner.Core.Logging;
 using Gooner.Core.Settings;
@@ -98,6 +99,23 @@ public sealed class IntifaceController : ISettingsOwner, IDeviceTarget
             throw new ArgumentException(L10n.T("Enter the WebSocket address Intiface Central shows for its server (it starts with ws:// or wss://)."));
     }
 
+    // What an address has to be to switch output on: a well-formed one that is not a wildcard. A
+    // wildcard - the "any" address of IPv4 or IPv6 - is what a server listens on, so Intiface Central
+    // may show it, but it is never somewhere to connect to. An older version accepted it, so a saved
+    // one is kept and loaded like any other address and only explained here, when output is switched on.
+    public static void ValidateUrlToConnect(string url)
+    {
+        ValidateUrl(url);
+        var uri = new Uri(url);
+        if (IsWildcard(uri))
+            throw new ArgumentException(L10n.F("{0} is where a server listens, not an address to connect to. Enter the address Intiface Central shows for its server - or, with Intiface on a phone, the phone's address in your network.", uri.Host));
+    }
+
+    private static bool IsWildcard(Uri uri) =>
+        IPAddress.TryParse(uri.DnsSafeHost, out var address)
+        && (address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any)
+            || (address.IsIPv4MappedToIPv6 && address.MapToIPv4().Equals(IPAddress.Any)));
+
     public static void ValidatePositions(double low, double high)
     {
         if (!(double.IsFinite(low) && double.IsFinite(high) && 0 <= low && low < high && high <= 1))
@@ -112,7 +130,7 @@ public sealed class IntifaceController : ISettingsOwner, IDeviceTarget
         ArgumentNullException.ThrowIfNull(url);
         url = url.Trim();
         ValidatePositions(low, high);
-        if (enabled) ValidateUrl(url);
+        if (enabled) ValidateUrlToConnect(url);
         if (_shuttingDown) return;
         CancelMotion();
         (Enabled, ServerUrl, MinPosition, MaxPosition) = (enabled, url, low, high);

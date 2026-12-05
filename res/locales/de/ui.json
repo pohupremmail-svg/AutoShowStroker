@@ -61,6 +61,7 @@
   "Invalid saved device settings; Intiface disabled": "Gespeicherte Geräte-Einstellungen ungültig; Intiface aus",
   "Intiface disabled": "Intiface aus",
   "Enter the WebSocket address Intiface Central shows for its server (it starts with ws:// or wss://).": "Gib die WebSocket-Adresse ein, die Intiface Central für seinen Server anzeigt (sie beginnt mit ws:// oder wss://).",
+  "{0} is where a server listens, not an address to connect to. Enter the address Intiface Central shows for its server - or, with Intiface on a phone, the phone's address in your network.": "Auf {0} lauscht ein Server – verbinden kannst du dich damit nicht. Gib die Adresse ein, die Intiface Central für seinen Server anzeigt – oder, wenn Intiface auf einem Handy läuft, die Adresse des Handys in deinem Netzwerk.",
   "Stroke positions must satisfy 0% ≤ minimum < maximum ≤ 100%.": "Für die Hub-Positionen muss gelten: 0 % ≤ Minimum < Maximum ≤ 100 %.",
   "Device (Beta)": "Gerät (Beta)",
   "Resume Device": "Gerät fortsetzen",
