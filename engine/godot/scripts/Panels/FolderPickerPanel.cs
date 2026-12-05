@@ -79,10 +79,10 @@ public partial class FolderPickerPanel : AppPanel
             Refresh();
         }, "Danger");
         _remove.Disabled = true;
-        var (folders, folderRows) = Widgets.Section(L10n.T("Folders"), L10n.T("Add them with the button, or drop folders here from Explorer."),
+        var (folders, folderRows) = Widgets.Section(L10n.T("Folders"), L10n.T("Add them with Add Folder... - or drop folders here from Explorer."),
             trailing: Widgets.Row(add, _remove));
         folderRows.AddChild(_folders);
-        _dropNote = new Label { ThemeTypeVariation = "Hint", Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _dropNote = new Label { Text = L10n.T("Nothing new there: those folders are listed already, or what you dropped was neither a folder nor a file."), ThemeTypeVariation = "Hint", Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         folderRows.AddChild(_dropNote);
         Body.AddChild(folders);
 
@@ -138,9 +138,9 @@ public partial class FolderPickerPanel : AppPanel
 
     private void Dropped(string[] paths)
     {
-        var added = _picker.AddDropped(paths);
-        _dropNote.Text = L10n.T("Nothing to add there - drop folders, or files from the folders you want.");
-        if (added > 0) Refresh();
+        // Closing fades out with the panel still in the tree, its stills already cancelled.
+        if (!IsOpen) return;
+        if (_picker.AddDropped(paths) > 0) Refresh();
         else _dropNote.Visible = true;
     }
 
