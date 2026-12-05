@@ -61,7 +61,7 @@
   "Invalid saved device settings; Intiface disabled": "Réglages de l'appareil enregistrés invalides ; Intiface désactivé",
   "Intiface disabled": "Intiface désactivé",
   "Enter the WebSocket address Intiface Central shows for its server (it starts with ws:// or wss://).": "Saisis l'adresse WebSocket qu'Intiface Central affiche pour son serveur (elle commence par ws:// ou wss://).",
-  "{0} is where a server listens, not an address to connect to. Enter the address Intiface Central shows for its server - or, with Intiface on a phone, the phone's address in your network.": "{0}, c'est là où un serveur écoute, pas une adresse à laquelle te connecter. Saisis l'adresse qu'Intiface Central affiche pour son serveur – ou, si Intiface tourne sur un téléphone, l'adresse du téléphone sur ton réseau.",
+  "{0} is where a server listens, not an address to connect to. Enter the address Intiface Central shows for its server - or, with Intiface on a phone, the phone's address in your network.": "{0}, c'est là qu'un serveur écoute, pas une adresse à laquelle te connecter. Saisis l'adresse qu'Intiface Central affiche pour son serveur – ou, si Intiface tourne sur un téléphone, l'adresse du téléphone sur ton réseau.",
   "Stroke positions must satisfy 0% ≤ minimum < maximum ≤ 100%.": "Les positions de course doivent respecter 0 % ≤ minimum < maximum ≤ 100 %.",
   "Device (Beta)": "Appareil (bêta)",
   "Resume Device": "Reprendre l'appareil",

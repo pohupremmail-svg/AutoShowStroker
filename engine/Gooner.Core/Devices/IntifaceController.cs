@@ -89,7 +89,9 @@ public sealed class IntifaceController : ISettingsOwner, IDeviceTarget
 
     public event Action? DeviceLost;
 
-    public static void ValidateUrl(string url)
+    public static void ValidateUrl(string url) => _ = ParseUrl(url);
+
+    private static Uri ParseUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
             || uri.Scheme is not ("ws" or "wss")
@@ -97,6 +99,7 @@ public sealed class IntifaceController : ISettingsOwner, IDeviceTarget
             || uri.Fragment.Length > 0
             || uri.UserInfo.Length > 0)
             throw new ArgumentException(L10n.T("Enter the WebSocket address Intiface Central shows for its server (it starts with ws:// or wss://)."));
+        return uri;
     }
 
     // What an address has to be to switch output on: a well-formed one that is not a wildcard. A
@@ -105,16 +108,25 @@ public sealed class IntifaceController : ISettingsOwner, IDeviceTarget
     // one is kept and loaded like any other address and only explained here, when output is switched on.
     public static void ValidateUrlToConnect(string url)
     {
-        ValidateUrl(url);
-        var uri = new Uri(url);
-        if (IsWildcard(uri))
-            throw new ArgumentException(L10n.F("{0} is where a server listens, not an address to connect to. Enter the address Intiface Central shows for its server - or, with Intiface on a phone, the phone's address in your network.", uri.Host));
+        var uri = ParseUrl(url);
+        if (Wildcard(uri) is not { } address) return;
+        // Uri's own spelling where it read an address; where it read a name (fullwidth digits, a
+        // trailing dot), the address that name stands for.
+        var host = uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 ? uri.Host : address.ToString();
+        throw new ArgumentException(L10n.F("{0} is where a server listens, not an address to connect to. Enter the address Intiface Central shows for its server - or, with Intiface on a phone, the phone's address in your network.", host));
     }
 
-    private static bool IsWildcard(Uri uri) =>
-        IPAddress.TryParse(uri.DnsSafeHost, out var address)
-        && (address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any)
-            || (address.IsIPv4MappedToIPv6 && address.MapToIPv4().Equals(IPAddress.Any)));
+    // Read from IdnHost, which is what the socket connects to, with one trailing dot taken off as a
+    // resolver would. An IPv4 address mapped into IPv6 counts as the IPv4 one, and the scope of an
+    // IPv6 one does not count: a wildcard is an address of nothing but zeros.
+    private static IPAddress? Wildcard(Uri uri)
+    {
+        var host = uri.IdnHost;
+        if (host.EndsWith('.')) host = host[..^1];
+        if (!IPAddress.TryParse(host, out var address)) return null;
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        return address.GetAddressBytes().All(b => b == 0) ? address : null;
+    }
 
     public static void ValidatePositions(double low, double high)
     {
